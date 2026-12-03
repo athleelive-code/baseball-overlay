@@ -193,6 +193,11 @@ button:active{background:#30363d}
 .toast{position:fixed;z-index:60;left:50%;bottom:1.2em;transform:translateX(-50%);background:#30363d;
   border-radius:.5em;padding:.5em .9em;font-size:.8em;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+
+/* 押したよの光：B・S・O は点いたドットがふわっと光る。ほかは押したエリア全体が、押したものの色で一瞬パッと明るくなって、すっと戻る。
+   ボール＝緑、ストライク＝黄、アウト＝赤、得点＋＝青、そのほか＝白。
+   画面を直視しなくても、目の端で「押せた」「何を押した」が分かるように。
+   光らせ方は下の glow()（色を付けて0.4秒かけて元に戻す） */
 </style>
 </head>
 <body>
@@ -563,9 +568,27 @@ function half(){
 
 // ── 描画 ───────────────────────────────────────────────────────────────
 function dots(box, n, max){
+  var prev = box.querySelectorAll('i.on').length;
   var html = '';
   for(var i = 0; i < max; i++) html += '<i class="' + (i < n ? 'on' : '') + '"></i>';
   if(box.innerHTML !== html) box.innerHTML = html;
+  // 新しく点いたドットは、ふわっと光らせる。B・S・O を押したときだけでなく、
+  // 3ストライクでアウトが1つ増えたときなど、ほかの操作で点いたときも同じ。
+  // 開いた直後の1回目は光らせない
+  if(!paint._done || n <= prev) return;
+  var list = box.querySelectorAll('i');
+  for(var k = prev; k < n && k < list.length; k++) popDot(list[k]);
+}
+function popDot(dot){
+  if(!dot.animate) return;
+  var c = getComputedStyle(dot).backgroundColor;
+  try{
+    dot.animate([
+      {transform:'scale(1)',    boxShadow:'0 0 0 0 ' + c},
+      {transform:'scale(1.35)', boxShadow:'0 0 .9em .35em ' + c, offset:.3},
+      {transform:'scale(1)',    boxShadow:'0 0 0 0 transparent'}
+    ], {duration:450, easing:'ease-out'});
+  }catch(e){}
 }
 function paint(){
   g('inn-num').textContent = S.inn;
@@ -600,8 +623,22 @@ function paint(){
   dots(g('d-o'), S.o, 2);
 
   [1,2,3].forEach(function(n){
-    g('base-' + n).setAttribute('class', 'base' + (S.r[n] ? ' on' : ''));
+    var el = g('base-' + n);
+    // ランナーが新しく入った塁は、ふわっと光らせる（4ボールで押し出されたときも）。
+    // 開いた直後の1回目は光らせない
+    var was = el.getAttribute('class') === 'base on';
+    el.setAttribute('class', 'base' + (S.r[n] ? ' on' : ''));
+    if(paint._done && S.r[n] && !was && el.animate){
+      try{
+        el.animate([
+          {strokeWidth:2, stroke:'#fff7cc', filter:'drop-shadow(0 0 0 #f5c518)'},
+          {strokeWidth:7, stroke:'#fff7cc', filter:'drop-shadow(0 0 9px #f5c518)', offset:.3},
+          {strokeWidth:2, filter:'drop-shadow(0 0 0 #f5c51800)'}
+        ], {duration:550, easing:'ease-out'});
+      }catch(e){}
+    }
   });
+  paint._done = true;
 
   // イニングスコア表
   var n = Math.max(S.maxInn, S.inn);
@@ -723,10 +760,37 @@ function toast(msg){
   clearTimeout(toast._t);
   toast._t = setTimeout(function(){ t.className = 'toast'; }, 1600);
 }
+// 押したものの色。B・S・O は「戻す」も同じ色にして、どの列を触ったか分かるようにする
+var GLOW = {b:'#3fb950', s:'#f5c518', o:'#f85149', run:'#58a6ff', base:'#ffffff', etc:'#c9d1d9'};
+function glowColor(el){
+  if(el.id === 'cnt-b') return GLOW.b;
+  if(el.id === 'cnt-s') return GLOW.s;
+  if(el.id === 'cnt-o') return GLOW.o;
+  var dk = el.getAttribute('data-dec');
+  if(dk && GLOW[dk]) return GLOW[dk];
+  if(el.getAttribute('data-run')) return el.getAttribute('data-d') === '1' ? GLOW.run : GLOW.etc;
+  if(el.classList.contains('zone')) return GLOW.base;
+  return GLOW.etc;
+}
+// 押したエリアまるごとを、その色で一瞬明るくして元に戻す
+function glow(el){
+  if(!el.animate) return;
+  var c = glowColor(el);
+  // B・S・O は、点いたドットのほうが光る（上の dots() がやる）ので、ここでは何もしない。
+  // 4ボール・3ストライク・3アウトでドットが全部消えたときだけ、枠ごと光らせる
+  if(/^cnt-[bso]$/.test(el.id) && el.querySelector('.d i.on')) return;
+  try{
+    el.animate([
+      {backgroundColor:c + '59', borderColor:c, boxShadow:'0 0 1.2em ' + c + '99'},
+      {}
+    ], {duration:400, easing:'ease-out'});
+  }catch(e){}
+}
 function tap(el, fn){
   el.addEventListener('click', function(ev){
     ev.preventDefault();
     fn();
+    glow(el);
     if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
   });
 }
