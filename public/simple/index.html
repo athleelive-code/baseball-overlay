@@ -198,6 +198,22 @@ button:active{background:#30363d}
    ボール＝緑、ストライク＝黄、アウト＝赤、得点＋＝青、そのほか＝白。
    画面を直視しなくても、目の端で「押せた」「何を押した」が分かるように。
    光らせ方は下の glow()（色を付けて0.4秒かけて元に戻す） */
+/* 「チェンジ」の大きな表示（showChange） */
+.chg{position:fixed;inset:0;z-index:80;pointer-events:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(13,17,23,.55);animation:chgbg 1.6s ease forwards}
+.chg-in{text-align:center;background:#f5c518;color:#111;border-radius:.8em;padding:.6em 1.6em .7em;
+  box-shadow:0 .4em 2em rgba(0,0,0,.6);animation:chgin 1.6s cubic-bezier(.2,.8,.2,1) forwards}
+.chg-t{font-size:2.6em;font-weight:900;letter-spacing:.08em;line-height:1.1}
+.chg-i{font-size:1.6em;font-weight:800;margin-top:.15em}
+.chg-n{font-size:1em;font-weight:700;margin-top:.2em;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes chgbg{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@keyframes chgin{
+  0%  {transform:translateX(60%) scale(.9);opacity:0}
+  15% {transform:translateX(0) scale(1.05);opacity:1}
+  25% {transform:scale(1)}
+  80% {transform:translateX(0);opacity:1}
+  100%{transform:translateX(-60%);opacity:0}
+}
 </style>
 </head>
 <body>
@@ -527,7 +543,10 @@ function addB(){
   commit();
 }
 // 四球：走者を押し出す（満塁なら1点）
+// 光らせるのは、打者が出た一塁だけ（押し出された二塁・三塁は光らせない）
+var walkedNow = false;
 function walk(){
+  walkedNow = true;
   if(S.r[1] && S.r[2] && S.r[3]){
     var arr = arrOf(S.top ? 'away' : 'home'), i = S.inn - 1;
     fill(arr, i);
@@ -563,8 +582,11 @@ function half(){
   S.r = {1:false,2:false,3:false};
   if(checkHalfEnd()) return;
   if(S.top){ S.top = false; } else { S.top = true; S.inn++; }
+  changedNow = true;
   openCell();
 }
+// 攻守交代が起きたしるし。描画のときに「チェンジ」の大きな表示を出す
+var changedNow = false;
 
 // ── 描画 ───────────────────────────────────────────────────────────────
 function dots(box, n, max){
@@ -624,11 +646,14 @@ function paint(){
 
   [1,2,3].forEach(function(n){
     var el = g('base-' + n);
-    // ランナーが新しく入った塁は、ふわっと光らせる（4ボールで押し出されたときも）。
+    // ランナーが新しく入った塁は、ふわっと光らせる。
+    // 4ボールのときは「打者が一塁に出た」ことを見せたいので、一塁だけを光らせる
+    // （すでに一塁にいて一・二塁になるときも、満塁の押し出しのときも一塁）。
     // 開いた直後の1回目は光らせない
     var was = el.getAttribute('class') === 'base on';
     el.setAttribute('class', 'base' + (S.r[n] ? ' on' : ''));
-    if(paint._done && S.r[n] && !was && el.animate){
+    var pop = walkedNow ? (n === 1) : (S.r[n] && !was);
+    if(paint._done && pop && el.animate){
       try{
         el.animate([
           {strokeWidth:2, stroke:'#fff7cc', filter:'drop-shadow(0 0 0 #f5c518)'},
@@ -638,7 +663,10 @@ function paint(){
       }catch(e){}
     }
   });
+  if(paint._done && changedNow) showChange();
   paint._done = true;
+  walkedNow = false;
+  changedNow = false;
 
   // イニングスコア表
   var n = Math.max(S.maxInn, S.inn);
@@ -785,6 +813,33 @@ function glow(el){
       {}
     ], {duration:400, easing:'ease-out'});
   }catch(e){}
+}
+// 「チェンジ」の大きな表示。3アウトや「攻守交代」で回が変わったことが、
+// ぱっと見て分かるように画面の上に1.5秒ほど出す。
+// 下のボタンは押せるまま（表示は指の操作をじゃましない）
+function showChange(){
+  var old = g('chg');
+  if(old && old.parentNode) old.parentNode.removeChild(old);
+  var team = S.top ? S.aab : S.hnm;
+  var d = document.createElement('div');
+  d.id = 'chg';
+  d.className = 'chg';
+  d.innerHTML = '<div class="chg-in"><div class="chg-t">チェンジ</div>' +
+    '<div class="chg-i">' + S.inn + '回' + (S.top ? '表' : '裏') + '</div>' +
+    '<div class="chg-n"></div></div>';
+  d.querySelector('.chg-n').textContent = team + ' の攻撃';
+  document.body.appendChild(d);
+  setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 1700);
+  // 回の表示と、攻撃中のチームの行も光らせる
+  [g('innrow'), g(S.top ? 'row-away' : 'row-home')].forEach(function(el){
+    if(!el || !el.animate) return;
+    try{
+      el.animate([
+        {boxShadow:'0 0 0 .2em #f5c518, 0 0 1.4em #f5c518'},
+        {boxShadow:'0 0 0 0 transparent'}
+      ], {duration:1200, delay:300, easing:'ease-out'});
+    }catch(e){}
+  });
 }
 function tap(el, fn){
   el.addEventListener('click', function(ev){
