@@ -435,6 +435,51 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .lu-p{width:64px;text-align:center;font-size:26px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.1);border-radius:6px}
 .lu-n{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:2px}
 .lu-no{width:80px;text-align:right;font-size:28px;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
+/* 変わったところの動き（_ovAnim）。SVGのランプは自分の中心で大きくなるように */
+#ov-bd1,#ov-bd2,#ov-bd3,#ov-sd1,#ov-sd2,#ov-od1,#ov-od2{transform-box:fill-box;transform-origin:center}
+.ov-total-num{display:inline-block}
+/* 得点の帯（_ovScore）。テレビ中継の得点表示のような出方 */
+.ov-run{position:fixed;left:50%;bottom:150px;width:1180px;height:74px;margin-left:-590px;z-index:50;pointer-events:none;
+  animation:sbOut .45s ease 4.7s forwards}
+@keyframes sbOut{to{opacity:0;transform:translateY(30px)}}
+/* 1) まん中から左右へ伸びるブロック（左＝先攻の色、右＝後攻の色） */
+.sb-blk{position:absolute;top:50%;height:22px;margin-top:-11px;width:50%}
+.sb-blk.l{right:50%;background:repeating-linear-gradient(90deg,var(--ac) 0 46px,transparent 46px 52px,var(--ac) 52px 70px,transparent 70px 78px);
+  animation:sbBlkL .55s steps(9,end) both, sbBlkFade .2s ease .6s forwards}
+.sb-blk.r{left:50%;background:repeating-linear-gradient(90deg,var(--hc) 0 30px,transparent 30px 36px,var(--hc) 36px 80px,transparent 80px 86px);
+  animation:sbBlkR .55s steps(9,end) both, sbBlkFade .2s ease .6s forwards}
+@keyframes sbBlkL{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
+@keyframes sbBlkR{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes sbBlkFade{to{opacity:0}}
+/* 2)〜3) 紺の帯：細い線 → 太くなる */
+.sb-band{position:absolute;inset:0;display:flex;align-items:stretch;justify-content:space-between;
+  background:linear-gradient(180deg,#1d2b52,#0f1a38);border-top:2px solid #c9a227;border-bottom:2px solid #c9a227;
+  box-shadow:0 6px 22px rgba(0,0,0,.5);
+  animation:sbBand .5s cubic-bezier(.2,.8,.2,1) .45s both}
+@keyframes sbBand{0%{opacity:0;clip-path:inset(46% 0 46% 0)}1%{opacity:1}45%{clip-path:inset(42% 0 42% 0)}99%{clip-path:inset(0 0 0 0)}100%{opacity:1;clip-path:inset(-400px -100px -100px -100px)}}
+.sb-inn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:3px 14px;
+  background:#d8b13a;color:#111;font-size:22px;font-weight:900;border-radius:3px;white-space:nowrap}
+.sb-side{display:flex;align-items:center;gap:16px;padding:0 18px;flex:1;min-width:0;
+  animation:sbIn .3s ease .85s both}
+.sb-side.h{justify-content:flex-end}
+@keyframes sbIn{from{opacity:0}to{opacity:1}}
+.sb-logo{height:58px;width:58px;object-fit:contain}
+.sb-bar{width:7px;height:34px;background:var(--ac)}
+.sb-side.h .sb-bar{background:var(--hc)}
+.sb-tn{color:#fff;font-size:34px;font-weight:900;letter-spacing:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+.sb-num{display:inline-block;min-width:60px;text-align:center;color:#e8c766;font-size:52px;font-weight:900;
+  font-variant-numeric:tabular-nums;margin:0 40px 0 auto;transform-origin:50% 70%}
+.sb-side.h .sb-num{margin:0 auto 0 40px}
+/* 4) 点を取ったチームの数字：大きな赤い数字で飛び出して、縮んで収まる */
+.sb-num.go{color:#ff2448;-webkit-text-stroke:2px #fff;paint-order:stroke fill;
+  animation:sbPop .75s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes sbPop{
+  0%  {transform:translateY(10px) scale(2.8,3.6);opacity:0}
+  12% {opacity:1}
+  45% {transform:translateY(-40px) scale(2.6,3.4)}
+  100%{transform:none}
+}
+@media (prefers-reduced-motion:reduce){ .ov-run *{animation-duration:.01s} }
 </style>
 </head>
 <body>
@@ -978,6 +1023,7 @@ function applyState(s){
     if(e.getAttribute('fill')!==f)e.setAttribute('fill',f);
     if(e.getAttribute('stroke')!==st)e.setAttribute('stroke',st);
   });
+  _ovAnim(s, at, ht, isTop, inn);
 
   // 投手バンド（BSO直下）：投手名＋#背番号＋投球数
   (function(){
@@ -1144,6 +1190,124 @@ function applyState(s){
     renderBatList(s.batRoster,s.batter,s.batTeam);
   } else if(s.defRoster){
     renderBatList(s.defRoster,s.batter,s.defTeam);
+  }
+}
+
+
+// ── 変わったところの動き（得点・BSO・塁・チェンジ） ───────────────────────
+// 配信の画面なので控えめにする。前回の状態と比べて「増えた」ところだけ、少し光らせる。
+// 開いた直後・つなぎ直した直後・新しい試合・1手戻す・試合終了のあとは動かさない。
+// あとからまとめて入力したとき（2秒のあいだに3回以上変わったとき）は、何も動かさない
+var _ovPrev=null, _ovTimes=[], _ovScoreTimer=null;
+function _ovAnim(s, at, ht, isTop, inn){
+  var now={at:at, ht:ht, b:s.b||0, s:s.s||0, o:s.o||0,
+    r1:!!(s.r||{})[1], r2:!!(s.r||{})[2], r3:!!(s.r||{})[3],
+    inn:inn, top:isTop, gid:s.gameId};
+  var p=_ovPrev; _ovPrev=now;
+  if(!p || p.gid!==now.gid) return;
+  if(document.body.classList.contains('game-end')) return;
+  var changed=false;
+  for(var key in now){ if(now[key]!==p[key]){ changed=true; break; } }
+  if(!changed) return;
+  // まとめ入力の見分け：直近2秒に何回変わったか
+  var t=Date.now();
+  _ovTimes=_ovTimes.filter(function(x){ return t-x<2000; }); _ovTimes.push(t);
+  var burst=_ovTimes.length>=3;
+  // 得点の帯を待っているあいだに、また点が入った・まとめ入力になったら、帯は出さない
+  var scored = now.at>p.at || now.ht>p.ht;
+  if(_ovScoreTimer && (burst || scored)){ clearTimeout(_ovScoreTimer); _ovScoreTimer=null; }
+  if(burst) return;
+  try{
+    // 得点：R の数字が少し光る。下の帯は1.5秒待って、そのあいだに続けて入力がなければ出す
+    [['away',now.at-p.at],['home',now.ht-p.ht]].forEach(function(x){
+      if(x[1]<=0) return;
+      _ovNum(x[0]);
+      var tm=x[0], n=x[1];
+      _ovScoreTimer=setTimeout(function(){
+        _ovScoreTimer=null;
+        var t2=Date.now();
+        if(_ovTimes.filter(function(y){ return t2-y<2000; }).length>=3) return;
+        _ovScore(tm, n);
+      }, 1500);
+    });
+    // BSO：新しく点いたランプが少し光る（3ストライクで増えたアウトも）
+    for(var i=p.b;i<now.b&&i<3;i++) _ovGlow('ov-bd'+(i+1), '#43a047');
+    for(var j=p.s;j<now.s&&j<2;j++) _ovGlow('ov-sd'+(j+1), '#f5c518');
+    for(var k=p.o;k<now.o&&k<2;k++) _ovGlow('ov-od'+(k+1), '#ff4d4d');
+    // 塁：新しくランナーが入った塁が少し光る
+    [1,2,3].forEach(function(n){ if(now['r'+n] && !p['r'+n]) _ovGlow('ov-b'+n, '#f5c518'); });
+    // チェンジ：回が先に進んだときだけ、スコアの帯を軽く裏返す（戻したときは動かさない）
+    var fwd = now.inn>p.inn || (now.inn===p.inn && p.top && !now.top);
+    if(fwd && now.top!==p.top) _ovChange(now);
+  }catch(e){}
+}
+// 少し光らせるだけ（大きさは変えない）
+function _ovGlow(id, c){
+  var e=g(id); if(!e||!e.animate) return;
+  e.animate([
+    {filter:'drop-shadow(0 0 0 '+c+')'},
+    {filter:'drop-shadow(0 0 3px '+c+') brightness(1.35)', offset:.3},
+    {filter:'drop-shadow(0 0 0 transparent)'}
+  ], {duration:500, easing:'ease-out'});
+}
+function _ovNum(team){
+  var num=g('ov-score-'+team); if(!num||!num.animate) return;
+  num.animate([
+    {color:'#fff', textShadow:'0 0 0 transparent'},
+    {color:'#ffe066', textShadow:'0 0 8px #f5c518', offset:.3},
+    {color:'#fff', textShadow:'0 0 0 transparent'}
+  ], {duration:800, easing:'ease-out'});
+}
+function _ovScore(team, n){
+  // 画面の下まん中に、テレビ中継のような得点の帯を出す（5秒ほど）
+  //  1) 両チームの色のブロックが、まん中から左右へカタカタと伸びる
+  //  2) 細い紺の帯になって、まん中に「○回表/裏」
+  //  3) 帯が太くなり、ロゴ・チーム名・点数が出る（点数はまだ入る前の数）
+  //  4) 点を取ったチームの数字が、大きな赤い数字で上から飛び出して、元の大きさに縮んで収まる
+  var st=_ltState||{};
+  var aC=st.awayColor||'#c8102e', hC=st.homeColor||'#1a56a0';
+  var L=(typeof _teamLogos==='object' && _teamLogos) ? _teamLogos : {};
+  var aN=st.aab||'先攻', hN=st.hnm||'後攻';
+  var aT=Number(g('ov-score-away') ? g('ov-score-away').textContent : 0)||0;
+  var hT=Number(g('ov-score-home') ? g('ov-score-home').textContent : 0)||0;
+  var innTx=(st.inn||1)+'回'+(st.top!==false?'表':'裏');
+  var old=g('ov-run'); if(old&&old.parentNode) old.parentNode.removeChild(old);
+  var t=document.createElement('div');
+  t.id='ov-run'; t.className='ov-run';
+  t.style.setProperty('--ac', aC); t.style.setProperty('--hc', hC);
+  t.innerHTML=
+    '<div class="sb-blk l"></div><div class="sb-blk r"></div>'+
+    '<div class="sb-band">'+
+      '<div class="sb-side a"><img class="sb-logo" alt=""><span class="sb-bar"></span><span class="sb-tn"></span><span class="sb-num"></span></div>'+
+      '<div class="sb-inn"></div>'+
+      '<div class="sb-side h"><span class="sb-num"></span><span class="sb-tn"></span><span class="sb-bar"></span><img class="sb-logo" alt=""></div>'+
+    '</div>';
+  var sa=t.querySelector('.sb-side.a'), sh=t.querySelector('.sb-side.h');
+  [[sa,aN,L.away,aT,'away'],[sh,hN,L.home,hT,'home']].forEach(function(x){
+    x[0].querySelector('.sb-tn').textContent=x[1];
+    var im=x[0].querySelector('.sb-logo'); if(x[2]) im.src=x[2]; else im.style.visibility='hidden';
+    var num=x[0].querySelector('.sb-num');
+    num.textContent = x[4]===team ? (x[3]-n) : x[3];   // はじめは「入る前」の点
+    if(x[4]===team){
+      num.classList.add('up');
+      setTimeout(function(){ num.textContent=x[3]; num.classList.add('go'); }, 1250);
+    }
+  });
+  t.querySelector('.sb-inn').textContent=innTx;
+  document.body.appendChild(t);
+  setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 5200);
+}
+function _ovChange(now){
+  // スコアの帯を軽く裏返す（表と裏が入れ替わった感じ）。文字の演出は出さない
+  var band=g('ov-aname'); band = band ? band.closest('div[style*="grid-template-rows"]') : null;
+  var target = band ? band.parentNode : null;
+  if(target && target.animate){
+    target.animate([
+      {transform:'perspective(1200px) rotateX(0deg)'},
+      {transform:'perspective(1200px) rotateX(80deg)',  offset:.45},
+      {transform:'perspective(1200px) rotateX(-80deg)', offset:.46},
+      {transform:'perspective(1200px) rotateX(0deg)'}
+    ], {duration:500, easing:'ease-in-out'});
   }
 }
 
