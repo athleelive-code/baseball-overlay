@@ -435,6 +435,37 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .lu-p{width:64px;text-align:center;font-size:26px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.1);border-radius:6px}
 .lu-n{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:2px}
 .lu-no{width:80px;text-align:right;font-size:28px;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
+/* 変わったところの動き（_ovAnim）。SVGのランプは自分の中心で大きくなるように */
+#ov-bd1,#ov-bd2,#ov-bd3,#ov-sd1,#ov-sd2,#ov-od1,#ov-od2{transform-box:fill-box;transform-origin:center}
+.ov-total-num{display:inline-block}
+.ov-run{position:fixed;left:50%;bottom:160px;z-index:50;pointer-events:none;transform:translateX(-50%)}
+.ov-run-in{display:flex;align-items:center;gap:22px;padding:14px 30px 14px 18px;background:rgba(8,12,24,.88);
+  border:2px solid var(--rc);border-left:12px solid var(--rc);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.55);
+  color:#fff;white-space:nowrap;animation:ovRun 3.2s cubic-bezier(.2,.8,.2,1) forwards}
+.ov-run-logo{height:84px;width:auto;max-width:110px;object-fit:contain}
+.ov-run-k{font-size:22px;font-weight:900;color:#f5c518;letter-spacing:6px}
+.ov-run-tn{font-size:40px;font-weight:900;line-height:1.15;max-width:520px;overflow:hidden;text-overflow:ellipsis}
+.ov-run-n{font-size:56px;font-weight:900;color:#f5c518;font-variant-numeric:tabular-nums}
+.ov-run-sc{display:flex;align-items:center;gap:12px;padding-left:22px;border-left:1px solid rgba(255,255,255,.25);
+  font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.ov-run-sc .v{color:rgba(255,255,255,.6)}
+@keyframes ovRun{
+  0%  {opacity:0;transform:translateY(60px) scale(.9)}
+  10% {opacity:1;transform:translateY(0) scale(1.04)}
+  16% {transform:scale(1)}
+  86% {opacity:1;transform:translateY(0)}
+  100%{opacity:0;transform:translateY(40px)}
+}
+.ov-chg{position:absolute;left:0;right:0;top:0;bottom:0;z-index:6;pointer-events:none;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:18px}
+.ov-chg::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(245,197,24,.95) 20%,rgba(245,197,24,.95) 80%,transparent);
+  animation:ovChgBg 1.8s ease forwards}
+.ov-chg span,.ov-chg b{position:relative;color:#111;font-weight:900;animation:ovChgTx 1.8s cubic-bezier(.2,.8,.2,1) forwards}
+.ov-chg span{font-size:44px;letter-spacing:6px}
+.ov-chg b{font-size:30px}
+@keyframes ovChgBg{0%{transform:translateX(-100%)}18%{transform:translateX(0)}80%{transform:translateX(0);opacity:1}100%{transform:translateX(100%);opacity:0}}
+@keyframes ovChgTx{0%{opacity:0;transform:translateX(-40px)}22%{opacity:1;transform:translateX(0)}78%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(40px)}}
+@media (prefers-reduced-motion:reduce){ .ov-run-in,.ov-chg::before,.ov-chg span,.ov-chg b{animation-duration:.01s} }
 </style>
 </head>
 <body>
@@ -978,6 +1009,7 @@ function applyState(s){
     if(e.getAttribute('fill')!==f)e.setAttribute('fill',f);
     if(e.getAttribute('stroke')!==st)e.setAttribute('stroke',st);
   });
+  _ovAnim(s, at, ht, isTop, inn);
 
   // 投手バンド（BSO直下）：投手名＋#背番号＋投球数
   (function(){
@@ -1145,6 +1177,122 @@ function applyState(s){
   } else if(s.defRoster){
     renderBatList(s.defRoster,s.batter,s.defTeam);
   }
+}
+
+
+// ── 変わったところの動き（得点・BSO・塁・チェンジ） ───────────────────────
+// 前回の状態と比べて「増えた」ところだけを動かす。開いた直後・つなぎ直した直後・
+// 新しい試合に変わった直後は動かさない（今の状態をそのまま出すだけ）。
+// 「1手戻す」で減ったときも動かさない
+var _ovPrev=null;
+function _ovAnim(s, at, ht, isTop, inn){
+  var now={at:at, ht:ht, b:s.b||0, s:s.s||0, o:s.o||0,
+    r1:!!(s.r||{})[1], r2:!!(s.r||{})[2], r3:!!(s.r||{})[3],
+    inn:inn, top:isTop, gid:s.gameId};
+  var p=_ovPrev; _ovPrev=now;
+  if(!p || p.gid!==now.gid) return;
+  if(document.body.classList.contains('game-end')) return;
+  try{
+    // 得点：数字がぽんと大きくなって光り、帯の横に「得点 +1」が出る
+    if(now.at>p.at) _ovScore('away', now.at-p.at);
+    if(now.ht>p.ht) _ovScore('home', now.ht-p.ht);
+    // BSO：新しく点いたランプがふわっと光る（3ストライクで増えたアウトも）
+    for(var i=p.b;i<now.b&&i<3;i++) _ovDot('ov-bd'+(i+1), '#43a047');
+    for(var j=p.s;j<now.s&&j<2;j++) _ovDot('ov-sd'+(j+1), '#f5c518');
+    for(var k=p.o;k<now.o&&k<2;k++) _ovDot('ov-od'+(k+1), '#ff4d4d');
+    // 塁：新しくランナーが入った塁が光る
+    [1,2,3].forEach(function(n){ if(now['r'+n] && !p['r'+n]) _ovBase('ov-b'+n); });
+    // チェンジ：回が先に進んだときだけ（戻したときは動かさない）
+    var fwd = now.inn>p.inn || (now.inn===p.inn && p.top && !now.top);
+    if(fwd && now.top!==p.top) _ovChange(now);
+  }catch(e){}
+}
+function _ovDot(id, c){
+  var e=g(id); if(!e||!e.animate) return;
+  e.animate([
+    {transform:'scale(1)',   filter:'drop-shadow(0 0 0 '+c+')'},
+    {transform:'scale(1.4)', filter:'drop-shadow(0 0 2.5px '+c+') brightness(1.5)', offset:.3},
+    {transform:'scale(1)',   filter:'drop-shadow(0 0 0 transparent)'}
+  ], {duration:600, easing:'ease-out'});
+}
+function _ovBase(id){
+  var e=g(id); if(!e||!e.animate) return;
+  // 塁は回転して置いてあるので、大きさは変えずに光と線の太さで見せる
+  e.animate([
+    {strokeWidth:1.6, filter:'drop-shadow(0 0 0 #f5c518)'},
+    {strokeWidth:4,   filter:'drop-shadow(0 0 7px #f5c518) brightness(1.4)', offset:.3},
+    {strokeWidth:1.6, filter:'drop-shadow(0 0 0 transparent)'}
+  ], {duration:700, easing:'ease-out'});
+}
+function _ovScore(team, n){
+  var num=g('ov-score-'+team);
+  if(num && num.animate){
+    num.animate([
+      {transform:'scale(1)',   color:'#fff', textShadow:'0 0 0 transparent'},
+      {transform:'scale(1.6)', color:'#ffe066', textShadow:'0 0 12px #f5c518', offset:.25},
+      {transform:'scale(1)',   color:'#fff', textShadow:'0 0 0 transparent'}
+    ], {duration:900, easing:'ease-out'});
+  }
+  var row = num ? num.closest('.ov-total-cell').parentNode : null;
+  if(row && row.animate){
+    row.animate([
+      {backgroundColor:'rgba(245,197,24,.45)'},
+      {backgroundColor:'rgba(245,197,24,0)'}
+    ], {duration:1200, easing:'ease-out'});
+  }
+  // 画面の下まん中に、点を取ったチームのロゴ・チーム名・今のスコアを出す（3秒ほど）
+  var st=_ltState||{};
+  var col = team==='away' ? (st.awayColor||'#c8102e') : (st.homeColor||'#1a56a0');
+  var logo = (typeof _teamLogos==='object' && _teamLogos) ? _teamLogos[team] : '';
+  var aN=st.aab||'先攻', hN=st.hnm||'後攻';
+  var aT=g('ov-score-away') ? g('ov-score-away').textContent : '0';
+  var hT=g('ov-score-home') ? g('ov-score-home').textContent : '0';
+  var old=g('ov-run'); if(old&&old.parentNode) old.parentNode.removeChild(old);
+  var t=document.createElement('div');
+  t.id='ov-run'; t.className='ov-run';
+  t.style.setProperty('--rc', col);
+  t.innerHTML='<div class="ov-run-in">'+
+      '<img class="ov-run-logo" alt="">'+
+      '<div class="ov-run-mid"><div class="ov-run-k">得点</div><div class="ov-run-tn"></div></div>'+
+      '<div class="ov-run-n"></div>'+
+      '<div class="ov-run-sc"><span class="a"></span><span class="v"></span><span class="h"></span></div>'+
+    '</div>';
+  var im=t.querySelector('.ov-run-logo');
+  if(logo) im.src=logo; else im.style.display='none';
+  t.querySelector('.ov-run-tn').textContent = team==='away' ? aN : hN;
+  t.querySelector('.ov-run-n').textContent='+'+n;
+  t.querySelector('.ov-run-sc .a').textContent=aN+' '+aT;
+  t.querySelector('.ov-run-sc .v').textContent='−';
+  t.querySelector('.ov-run-sc .h').textContent=hT+' '+hN;
+  document.body.appendChild(t);
+  setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 3300);
+}
+function _ovChange(now){
+  var ov=g('ov'); if(!ov) return;
+  // スコアの帯をくるっと裏返す（表と裏が入れ替わった感じ）
+  var band=g('ov-aname'); band = band ? band.closest('div[style*="grid-template-rows"]') : null;
+  var target = band ? band.parentNode : ov;
+  if(target.animate){
+    target.animate([
+      {transform:'perspective(1200px) rotateX(0deg)'},
+      {transform:'perspective(1200px) rotateX(90deg)',  offset:.45},
+      {transform:'perspective(1200px) rotateX(-90deg)', offset:.46},
+      {transform:'perspective(1200px) rotateX(0deg)'}
+    ], {duration:700, easing:'ease-in-out'});
+  }
+  var ind=g(now.top?'ov-ind-away':'ov-ind-home');
+  if(ind && ind.animate){
+    ind.animate([{transform:'scaleY(0)'},{transform:'scaleY(1.3)',offset:.7},{transform:'scaleY(1)'}],
+      {duration:500, delay:350, easing:'ease-out', fill:'backwards'});
+  }
+  // 「CHANGE」の文字が帯の上を横切る
+  var old=g('ov-chg'); if(old&&old.parentNode) old.parentNode.removeChild(old);
+  var c=document.createElement('div');
+  c.id='ov-chg'; c.className='ov-chg';
+  c.innerHTML='<span>CHANGE</span><b></b>';
+  c.querySelector('b').textContent = now.inn+'回'+(now.top?'表':'裏');
+  ov.appendChild(c);
+  setTimeout(function(){ if(c.parentNode) c.parentNode.removeChild(c); }, 1900);
 }
 
 var _defHideTimer=null, _batHideTimer=null;
