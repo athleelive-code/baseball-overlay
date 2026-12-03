@@ -568,9 +568,27 @@ function half(){
 
 // ── 描画 ───────────────────────────────────────────────────────────────
 function dots(box, n, max){
+  var prev = box.querySelectorAll('i.on').length;
   var html = '';
   for(var i = 0; i < max; i++) html += '<i class="' + (i < n ? 'on' : '') + '"></i>';
   if(box.innerHTML !== html) box.innerHTML = html;
+  // 新しく点いたドットは、ふわっと光らせる。B・S・O を押したときだけでなく、
+  // 3ストライクでアウトが1つ増えたときなど、ほかの操作で点いたときも同じ。
+  // 開いた直後の1回目は光らせない
+  if(!paint._done || n <= prev) return;
+  var list = box.querySelectorAll('i');
+  for(var k = prev; k < n && k < list.length; k++) popDot(list[k]);
+}
+function popDot(dot){
+  if(!dot.animate) return;
+  var c = getComputedStyle(dot).backgroundColor;
+  try{
+    dot.animate([
+      {transform:'scale(1)',    boxShadow:'0 0 0 0 ' + c},
+      {transform:'scale(1.35)', boxShadow:'0 0 .9em .35em ' + c, offset:.3},
+      {transform:'scale(1)',    boxShadow:'0 0 0 0 transparent'}
+    ], {duration:450, easing:'ease-out'});
+  }catch(e){}
 }
 function paint(){
   g('inn-num').textContent = S.inn;
@@ -605,8 +623,22 @@ function paint(){
   dots(g('d-o'), S.o, 2);
 
   [1,2,3].forEach(function(n){
-    g('base-' + n).setAttribute('class', 'base' + (S.r[n] ? ' on' : ''));
+    var el = g('base-' + n);
+    // ランナーが新しく入った塁は、ふわっと光らせる（4ボールで押し出されたときも）。
+    // 開いた直後の1回目は光らせない
+    var was = el.getAttribute('class') === 'base on';
+    el.setAttribute('class', 'base' + (S.r[n] ? ' on' : ''));
+    if(paint._done && S.r[n] && !was && el.animate){
+      try{
+        el.animate([
+          {strokeWidth:2, stroke:'#fff7cc', filter:'drop-shadow(0 0 0 #f5c518)'},
+          {strokeWidth:7, stroke:'#fff7cc', filter:'drop-shadow(0 0 9px #f5c518)', offset:.3},
+          {strokeWidth:2, filter:'drop-shadow(0 0 0 #f5c51800)'}
+        ], {duration:550, easing:'ease-out'});
+      }catch(e){}
+    }
   });
+  paint._done = true;
 
   // イニングスコア表
   var n = Math.max(S.maxInn, S.inn);
@@ -744,22 +776,9 @@ function glowColor(el){
 function glow(el){
   if(!el.animate) return;
   var c = glowColor(el);
-  // B・S・O は、いま点いたドットそのものをふわっと光らせる
-  // （4ボール・3ストライク・3アウトでドットが全部消えたときは、枠ごと光らせる）
-  if(/^cnt-[bso]$/.test(el.id)){
-    var on = el.querySelectorAll('.d i.on');
-    var dot = on.length ? on[on.length - 1] : null;
-    if(dot){
-      try{
-        dot.animate([
-          {transform:'scale(1)',    boxShadow:'0 0 0 0 ' + c},
-          {transform:'scale(1.35)', boxShadow:'0 0 .9em .35em ' + c, offset:.3},
-          {transform:'scale(1)',    boxShadow:'0 0 0 0 ' + c + '00'}
-        ], {duration:450, easing:'ease-out'});
-      }catch(e){}
-      return;
-    }
-  }
+  // B・S・O は、点いたドットのほうが光る（上の dots() がやる）ので、ここでは何もしない。
+  // 4ボール・3ストライク・3アウトでドットが全部消えたときだけ、枠ごと光らせる
+  if(/^cnt-[bso]$/.test(el.id) && el.querySelector('.d i.on')) return;
   try{
     el.animate([
       {backgroundColor:c + '59', borderColor:c, boxShadow:'0 0 1.2em ' + c + '99'},
