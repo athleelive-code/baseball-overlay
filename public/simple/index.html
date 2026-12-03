@@ -193,6 +193,21 @@ button:active{background:#30363d}
 .toast{position:fixed;z-index:60;left:50%;bottom:1.2em;transform:translateX(-50%);background:#30363d;
   border-radius:.5em;padding:.5em .9em;font-size:.8em;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+
+/* 押したよの光：指を離した場所から、押したものの色がふわっと広がって消える。
+   ボール＝緑、ストライク＝黄、アウト＝赤、得点＋＝青、そのほか＝白。
+   画面を直視しなくても、目の端で「押せた」「何を押した」が分かるように */
+.glow{position:fixed;z-index:70;left:0;top:0;width:7em;height:7em;margin:-3.5em 0 0 -3.5em;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,var(--gc) 0%,var(--gc) 22%,transparent 70%);
+  animation:glow .38s ease-out forwards}
+@keyframes glow{
+  0%  {opacity:.95;transform:scale(.35)}
+  100%{opacity:0;transform:scale(1.6)}
+}
+/* 押したボタン自体も一瞬その色でふちどる */
+.lit{box-shadow:0 0 0 .18em var(--gc),0 0 1em var(--gc) !important;transition:box-shadow .3s ease-out}
+@media (prefers-reduced-motion:reduce){ .glow{animation-duration:.2s} }
 </style>
 </head>
 <body>
@@ -723,10 +738,46 @@ function toast(msg){
   clearTimeout(toast._t);
   toast._t = setTimeout(function(){ t.className = 'toast'; }, 1600);
 }
+// 押したものの色。B・S・O は「戻す」も同じ色にして、どの列を触ったか分かるようにする
+var GLOW = {b:'#3fb950', s:'#f5c518', o:'#f85149', run:'#58a6ff', base:'#ffffff', etc:'#c9d1d9'};
+function glowColor(el){
+  if(el.id === 'cnt-b') return GLOW.b;
+  if(el.id === 'cnt-s') return GLOW.s;
+  if(el.id === 'cnt-o') return GLOW.o;
+  var dk = el.getAttribute('data-dec');
+  if(dk && GLOW[dk]) return GLOW[dk];
+  if(el.getAttribute('data-run')) return el.getAttribute('data-d') === '1' ? GLOW.run : GLOW.etc;
+  if(el.classList.contains('zone')) return GLOW.base;
+  return GLOW.etc;
+}
+// 指を離した場所（分からなければボタンのまん中）に光を出す
+function glow(el, ev){
+  var c = glowColor(el);
+  var x = ev && ev.clientX, y = ev && ev.clientY;
+  if(!x && !y){
+    var r = el.getBoundingClientRect();
+    x = r.left + r.width / 2; y = r.top + r.height / 2;
+  }
+  var d = document.createElement('div');
+  d.className = 'glow';
+  d.style.setProperty('--gc', c);
+  d.style.left = x + 'px';
+  d.style.top = y + 'px';
+  document.body.appendChild(d);
+  setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 450);
+  // ダイヤモンドの塁は形が四角くないので、ふちどりはしない
+  if(!el.classList.contains('zone')){
+    el.style.setProperty('--gc', c);
+    el.classList.add('lit');
+    clearTimeout(el._lit);
+    el._lit = setTimeout(function(){ el.classList.remove('lit'); }, 220);
+  }
+}
 function tap(el, fn){
   el.addEventListener('click', function(ev){
     ev.preventDefault();
     fn();
+    glow(el, ev);
     if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
   });
 }
