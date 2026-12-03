@@ -198,6 +198,15 @@ button:active{background:#30363d}
    ボール＝緑、ストライク＝黄、アウト＝赤、得点＋＝青、そのほか＝白。
    画面を直視しなくても、目の端で「押せた」「何を押した」が分かるように。
    光らせ方は下の glow()（色を付けて0.4秒かけて元に戻す） */
+/* 点が入ったときに浮かぶ「+1」（popScore） */
+.plus1{position:fixed;z-index:75;pointer-events:none;transform:translate(-50%,-50%);
+  font-size:1.6em;font-weight:900;color:#58a6ff;text-shadow:0 0 .4em rgba(88,166,255,.8);
+  animation:plus1 .9s ease-out forwards}
+@keyframes plus1{
+  0%  {opacity:0;transform:translate(-50%,-20%) scale(.6)}
+  20% {opacity:1;transform:translate(-50%,-80%) scale(1.15)}
+  100%{opacity:0;transform:translate(-50%,-220%) scale(1)}
+}
 /* 「チェンジ」の大きな表示（showChange） */
 .chg{position:fixed;inset:0;z-index:80;pointer-events:none;display:flex;align-items:center;justify-content:center;
   background:rgba(13,17,23,.55);animation:chgbg 1.6s ease forwards}
@@ -635,8 +644,13 @@ function paint(){
 
   if(document.activeElement !== g('name-away')) g('name-away').value = S.aab;
   if(document.activeElement !== g('name-home')) g('name-home').value = S.hnm;
-  g('total-away').textContent = total('away');
-  g('total-home').textContent = total('home');
+  ['away','home'].forEach(function(k){
+    var el = g('total-' + k), now = total(k);
+    var before = Number(el.textContent) || 0;
+    el.textContent = now;
+    // 点が入ったら、その数字をぽんと大きくして「+1」を浮かせる（押し出しのときも）
+    if(paint._done && now > before) popScore(k, now - before);
+  });
   g('row-away').className = 'srow' + (S.top ? ' at' : '');
   g('row-home').className = 'srow' + (S.top ? '' : ' at');
 
@@ -814,6 +828,30 @@ function glow(el){
     ], {duration:400, easing:'ease-out'});
   }catch(e){}
 }
+// 点が入ったときの動き。数字がぽんと大きくなって青く光り、「+1」がふわっと上がって消える。
+// その行もうっすら青く光らせる
+function popScore(k, n){
+  var el = g('total-' + k), row = g('row-' + k);
+  try{
+    el.animate([
+      {transform:'scale(1)',   color:'#e6edf3', textShadow:'0 0 0 transparent'},
+      {transform:'scale(1.8)', color:'#58a6ff', textShadow:'0 0 .4em #58a6ff', offset:.25},
+      {transform:'scale(1)',   color:'#e6edf3', textShadow:'0 0 0 transparent'}
+    ], {duration:700, easing:'ease-out'});
+    row.animate([
+      {backgroundColor:'rgba(88,166,255,.35)'},
+      {backgroundColor:'rgba(88,166,255,0)'}
+    ], {duration:800, easing:'ease-out'});
+  }catch(e){}
+  var r = el.getBoundingClientRect();
+  var f = document.createElement('div');
+  f.className = 'plus1';
+  f.textContent = '+' + n;
+  f.style.left = (r.left + r.width / 2) + 'px';
+  f.style.top = r.top + 'px';
+  document.body.appendChild(f);
+  setTimeout(function(){ if(f.parentNode) f.parentNode.removeChild(f); }, 950);
+}
 // 「チェンジ」の大きな表示。3アウトや「攻守交代」で回が変わったことが、
 // ぱっと見て分かるように画面の上に1.5秒ほど出す。
 // 下のボタンは押せるまま（表示は指の操作をじゃましない）
@@ -830,6 +868,27 @@ function showChange(){
   d.querySelector('.chg-n').textContent = team + ' の攻撃';
   document.body.appendChild(d);
   setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 1700);
+  // 表と裏が入れ替わった感じを出す：スコアの札をくるっと裏返し、
+  // 表・裏のボタンもくるっと回し、攻撃中のしるし（黄色い線）が新しい行に伸びてくる
+  var card = g('row-away').parentNode;
+  try{
+    card.animate([
+      {transform:'perspective(40em) rotateX(0deg)'},
+      {transform:'perspective(40em) rotateX(90deg)', offset:.45},
+      {transform:'perspective(40em) rotateX(-90deg)', offset:.46},
+      {transform:'perspective(40em) rotateX(0deg)'}
+    ], {duration:650, easing:'ease-in-out'});
+    g('b-tb').animate([
+      {transform:'rotateY(0deg)'},
+      {transform:'rotateY(360deg)'}
+    ], {duration:650, easing:'ease-in-out'});
+    var ind = g(S.top ? 'row-away' : 'row-home').querySelector('.ind');
+    if(ind) ind.animate([
+      {transform:'scaleY(0)'},
+      {transform:'scaleY(1.4)', offset:.7},
+      {transform:'scaleY(1)'}
+    ], {duration:500, delay:300, easing:'ease-out', fill:'backwards'});
+  }catch(e){}
   // 回の表示と、攻撃中のチームの行も光らせる
   [g('innrow'), g(S.top ? 'row-away' : 'row-home')].forEach(function(el){
     if(!el || !el.animate) return;
