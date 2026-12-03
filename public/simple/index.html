@@ -128,7 +128,16 @@ button:active{background:#30363d}
 .dia .zone{position:absolute;top:0;bottom:0;width:33.34%;min-width:0;min-height:0;
   background:transparent;border:none;border-radius:.6em;padding:0}
 .dia .zone[data-base="3"]{left:0}
-.dia .zone[data-base="2"]{left:33.33%}
+.dia .zone[data-base="2"]{left:33.33%;bottom:40%}
+/* ホームの位置の「＋1」：攻撃中のチームに1点入れる */
+.dia .homerun{position:absolute;left:33.33%;width:33.34%;bottom:0;height:40%;padding:.15em .3em;
+  background:transparent;border:none;display:flex;align-items:center;justify-content:center}
+.dia .homerun span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;max-width:4.2em;
+  border:2px solid #58a6ff;border-radius:.6em;background:rgba(88,166,255,.16);color:#fff;font-weight:900;font-size:1.1em}
+.dia .homerun:active span{background:rgba(88,166,255,.35)}
+/* 塁から塁へ指でなぞってランナーを動かせるように、ダイヤモンドの上では画面を動かさない */
+.dia{touch-action:none}
+.dia .drag-from{background:rgba(245,197,24,.12)}
 .dia .zone[data-base="1"]{right:0}
 .dia .zone:active{background:rgba(255,255,255,.06)}
 
@@ -298,12 +307,13 @@ button:active{background:#30363d}
     <rect class="base" id="base-2" x="51" y="8"  width="20" height="20" rx="4" transform="rotate(45 61 18)"/>
     <rect class="base" id="base-1" x="88" y="42" width="20" height="20" rx="4" transform="rotate(45 98 52)"/>
     <rect class="base" id="base-3" x="14" y="42" width="20" height="20" rx="4" transform="rotate(45 24 52)"/>
-    <rect class="hp" x="54" y="76" width="14" height="14" rx="3" transform="rotate(45 61 83)"/>
   </svg>
   <!-- 塁の絵は小さいので、押すところは左・まん中・右の3つに大きく分ける -->
   <button class="zone" data-base="3" aria-label="三塁"></button>
   <button class="zone" data-base="2" aria-label="二塁"></button>
   <button class="zone" data-base="1" aria-label="一塁"></button>
+  <!-- ホームの位置：攻撃中のチームに1点 -->
+  <button class="homerun" id="home-run" aria-label="攻撃中のチームに1点"><span>＋1</span></button>
 </div>
 </div>
 
@@ -427,9 +437,9 @@ function commit(){ paint(); save(); broadcast(); }
 // ── 得点 ───────────────────────────────────────────────────────────────
 function arrOf(team){ return team === 'away' ? S.asc : S.hsc; }
 function fill(arr, i){ while(arr.length <= i) arr.push(null); }
-function addRun(team, d){
+function addRun(team, d, noPush){
   if(ended()) return;
-  push();
+  if(!noPush) push();
   var arr = arrOf(team), i = S.inn - 1;
   fill(arr, i);
   var cur = typeof arr[i] === 'number' ? arr[i] : 0;
@@ -808,6 +818,7 @@ function glowColor(el){
   if(el.id === 'cnt-b') return GLOW.b;
   if(el.id === 'cnt-s') return GLOW.s;
   if(el.id === 'cnt-o') return GLOW.o;
+  if(el.id === 'home-run') return GLOW.run;
   var dk = el.getAttribute('data-dec');
   if(dk && GLOW[dk]) return GLOW[dk];
   if(el.getAttribute('data-run')) return el.getAttribute('data-d') === '1' ? GLOW.run : GLOW.etc;
@@ -903,7 +914,7 @@ function showChange(){
 function tap(el, fn){
   el.addEventListener('click', function(ev){
     ev.preventDefault();
-    fn();
+    if(fn() === 'skip') return;      // 指でなぞった直後の「押した」は何もしない
     glow(el);
     if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
   });
@@ -918,9 +929,52 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-dec]'), function(b
 Array.prototype.forEach.call(document.querySelectorAll('[data-run]'), function(b){
   tap(b, function(){ addRun(b.getAttribute('data-run'), Number(b.getAttribute('data-d'))); });
 });
+// ── ランナーを指でなぞって動かす ─────────────────────────────────────
+// ランナーのいる塁から別の塁へなぞると、ランナーがそこへ移る（盗塁・進塁）。
+// ホームの「＋1」までなぞると、ランナーが帰って攻撃中のチームに1点。
+// 動かさずに離したときは、今までどおり押した塁の出し入れになる
+var dragFrom = 0, dragX = 0, dragY = 0, dragMoved = false;
+function spotAt(x, y){
+  var el = document.elementFromPoint(x, y);
+  while(el && el !== document.body){
+    if(el.id === 'home-run') return {home:true, el:el};
+    if(el.classList && el.classList.contains('zone')) return {base:Number(el.getAttribute('data-base')), el:el};
+    el = el.parentNode;
+  }
+  return null;
+}
+Array.prototype.forEach.call(document.querySelectorAll('.zone'), function(z){
+  z.addEventListener('pointerdown', function(ev){
+    var n = Number(z.getAttribute('data-base'));
+    dragFrom = S.r[n] ? n : 0;          // ランナーのいない塁からはなぞれない
+    dragX = ev.clientX; dragY = ev.clientY; dragMoved = false;
+    if(dragFrom) z.classList.add('drag-from');
+  });
+});
+document.addEventListener('pointerup', function(ev){
+  var from = dragFrom; dragFrom = 0;
+  Array.prototype.forEach.call(document.querySelectorAll('.drag-from'), function(e){ e.classList.remove('drag-from'); });
+  if(!from) return;
+  if(Math.abs(ev.clientX - dragX) + Math.abs(ev.clientY - dragY) < 25) return;   // 動かしていない＝ふつうに押した
+  var to = spotAt(ev.clientX, ev.clientY);
+  if(!to || to.base === from) return;
+  dragMoved = true;                     // このあと来る「押した」は無視する
+  push();
+  S.r[from] = false;
+  if(to.home){ addRun(S.top ? 'away' : 'home', 1, true); }
+  else { S.r[to.base] = true; commit(); }
+  glow(to.el);
+  if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
+});
+document.addEventListener('pointercancel', function(){ dragFrom = 0; });
+// 次に指を置いたら、なぞった印は消す（なぞったあとに「押した」が来ない端末もあるため）
+document.addEventListener('pointerdown', function(){ dragMoved = false; }, true);
+
+// ホームの「＋1」：いま攻撃しているチーム（表なら先攻、裏なら後攻）に1点
+tap(g('home-run'), function(){ if(dragMoved){ dragMoved = false; return 'skip'; } addRun(S.top ? 'away' : 'home', 1); });
 Array.prototype.forEach.call(document.querySelectorAll('.zone'), function(z){
   var n = Number(z.getAttribute('data-base'));
-  tap(z, function(){ push(); S.r[n] = !S.r[n]; commit(); });
+  tap(z, function(){ if(dragMoved){ dragMoved = false; return 'skip'; } push(); S.r[n] = !S.r[n]; commit(); });
 });
 
 tap(g('inn-dec'),  function(){ push(); S.inn = Math.max(1, S.inn - 1); commit(); });
