@@ -194,7 +194,7 @@ button:active{background:#30363d}
   border-radius:.5em;padding:.5em .9em;font-size:.8em;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 
-/* 押したよの光：押したエリア全体が、押したものの色で一瞬パッと明るくなって、すっと戻る。
+/* 押したよの光：B・S・O は点いたドットがふわっと光る。ほかは押したエリア全体が、押したものの色で一瞬パッと明るくなって、すっと戻る。
    ボール＝緑、ストライク＝黄、アウト＝赤、得点＋＝青、そのほか＝白。
    画面を直視しなくても、目の端で「押せた」「何を押した」が分かるように。
    光らせ方は下の glow()（色を付けて0.4秒かけて元に戻す） */
@@ -744,6 +744,22 @@ function glowColor(el){
 function glow(el){
   if(!el.animate) return;
   var c = glowColor(el);
+  // B・S・O は、いま点いたドットそのものをふわっと光らせる
+  // （4ボール・3ストライク・3アウトでドットが全部消えたときは、枠ごと光らせる）
+  if(/^cnt-[bso]$/.test(el.id)){
+    var on = el.querySelectorAll('.d i.on');
+    var dot = on.length ? on[on.length - 1] : null;
+    if(dot){
+      try{
+        dot.animate([
+          {transform:'scale(1)',    boxShadow:'0 0 0 0 ' + c},
+          {transform:'scale(1.35)', boxShadow:'0 0 .9em .35em ' + c, offset:.3},
+          {transform:'scale(1)',    boxShadow:'0 0 0 0 ' + c + '00'}
+        ], {duration:450, easing:'ease-out'});
+      }catch(e){}
+      return;
+    }
+  }
   try{
     el.animate([
       {backgroundColor:c + '59', borderColor:c, boxShadow:'0 0 1.2em ' + c + '99'},
