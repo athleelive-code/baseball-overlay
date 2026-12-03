@@ -438,23 +438,46 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 /* 変わったところの動き（_ovAnim）。SVGのランプは自分の中心で大きくなるように */
 #ov-bd1,#ov-bd2,#ov-bd3,#ov-sd1,#ov-sd2,#ov-od1,#ov-od2{transform-box:fill-box;transform-origin:center}
 .ov-total-num{display:inline-block}
-.ov-run{position:fixed;left:50%;bottom:160px;z-index:50;pointer-events:none;transform:translateX(-50%)}
-.ov-run-in{display:flex;align-items:center;gap:22px;padding:14px 30px 14px 18px;background:rgba(8,12,24,.88);
-  border:2px solid var(--rc);border-left:12px solid var(--rc);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.55);
-  color:#fff;white-space:nowrap;animation:ovRun 3.2s cubic-bezier(.2,.8,.2,1) forwards}
-.ov-run-logo{height:84px;width:auto;max-width:110px;object-fit:contain}
-.ov-run-k{font-size:22px;font-weight:900;color:#f5c518;letter-spacing:6px}
-.ov-run-tn{font-size:40px;font-weight:900;line-height:1.15;max-width:520px;overflow:hidden;text-overflow:ellipsis}
-.ov-run-n{font-size:56px;font-weight:900;color:#f5c518;font-variant-numeric:tabular-nums}
-.ov-run-sc{display:flex;align-items:center;gap:12px;padding-left:22px;border-left:1px solid rgba(255,255,255,.25);
-  font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
-.ov-run-sc .v{color:rgba(255,255,255,.6)}
-@keyframes ovRun{
-  0%  {opacity:0;transform:translateY(60px) scale(.9)}
-  10% {opacity:1;transform:translateY(0) scale(1.04)}
-  16% {transform:scale(1)}
-  86% {opacity:1;transform:translateY(0)}
-  100%{opacity:0;transform:translateY(40px)}
+/* 得点の帯（_ovScore）。テレビ中継の得点表示のような出方 */
+.ov-run{position:fixed;left:50%;bottom:150px;width:1180px;height:74px;margin-left:-590px;z-index:50;pointer-events:none;
+  animation:sbOut .45s ease 4.7s forwards}
+@keyframes sbOut{to{opacity:0;transform:translateY(30px)}}
+/* 1) まん中から左右へ伸びるブロック（左＝先攻の色、右＝後攻の色） */
+.sb-blk{position:absolute;top:50%;height:22px;margin-top:-11px;width:50%}
+.sb-blk.l{right:50%;background:repeating-linear-gradient(90deg,var(--ac) 0 46px,transparent 46px 52px,var(--ac) 52px 70px,transparent 70px 78px);
+  animation:sbBlkL .55s steps(9,end) both, sbBlkFade .2s ease .6s forwards}
+.sb-blk.r{left:50%;background:repeating-linear-gradient(90deg,var(--hc) 0 30px,transparent 30px 36px,var(--hc) 36px 80px,transparent 80px 86px);
+  animation:sbBlkR .55s steps(9,end) both, sbBlkFade .2s ease .6s forwards}
+@keyframes sbBlkL{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
+@keyframes sbBlkR{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes sbBlkFade{to{opacity:0}}
+/* 2)〜3) 紺の帯：細い線 → 太くなる */
+.sb-band{position:absolute;inset:0;display:flex;align-items:stretch;justify-content:space-between;
+  background:linear-gradient(180deg,#1d2b52,#0f1a38);border-top:2px solid #c9a227;border-bottom:2px solid #c9a227;
+  box-shadow:0 6px 22px rgba(0,0,0,.5);
+  animation:sbBand .5s cubic-bezier(.2,.8,.2,1) .45s both}
+@keyframes sbBand{0%{opacity:0;clip-path:inset(46% 0 46% 0)}1%{opacity:1}45%{clip-path:inset(42% 0 42% 0)}99%{clip-path:inset(0 0 0 0)}100%{opacity:1;clip-path:inset(-400px -100px -100px -100px)}}
+.sb-inn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:3px 14px;
+  background:#d8b13a;color:#111;font-size:22px;font-weight:900;border-radius:3px;white-space:nowrap}
+.sb-side{display:flex;align-items:center;gap:16px;padding:0 18px;flex:1;min-width:0;
+  animation:sbIn .3s ease .85s both}
+.sb-side.h{justify-content:flex-end}
+@keyframes sbIn{from{opacity:0}to{opacity:1}}
+.sb-logo{height:58px;width:58px;object-fit:contain}
+.sb-bar{width:7px;height:34px;background:var(--ac)}
+.sb-side.h .sb-bar{background:var(--hc)}
+.sb-tn{color:#fff;font-size:34px;font-weight:900;letter-spacing:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+.sb-num{display:inline-block;min-width:60px;text-align:center;color:#e8c766;font-size:52px;font-weight:900;
+  font-variant-numeric:tabular-nums;margin:0 40px 0 auto;transform-origin:50% 70%}
+.sb-side.h .sb-num{margin:0 auto 0 40px}
+/* 4) 点を取ったチームの数字：大きな赤い数字で飛び出して、縮んで収まる */
+.sb-num.go{color:#ff2448;-webkit-text-stroke:2px #fff;paint-order:stroke fill;
+  animation:sbPop .75s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes sbPop{
+  0%  {transform:translateY(10px) scale(2.8,3.6);opacity:0}
+  12% {opacity:1}
+  45% {transform:translateY(-40px) scale(2.6,3.4)}
+  100%{transform:none}
 }
 .ov-chg{position:absolute;left:0;right:0;top:0;bottom:0;z-index:6;pointer-events:none;overflow:hidden;
   display:flex;align-items:center;justify-content:center;gap:18px}
@@ -465,7 +488,7 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .ov-chg b{font-size:30px}
 @keyframes ovChgBg{0%{transform:translateX(-100%)}18%{transform:translateX(0)}80%{transform:translateX(0);opacity:1}100%{transform:translateX(100%);opacity:0}}
 @keyframes ovChgTx{0%{opacity:0;transform:translateX(-40px)}22%{opacity:1;transform:translateX(0)}78%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(40px)}}
-@media (prefers-reduced-motion:reduce){ .ov-run-in,.ov-chg::before,.ov-chg span,.ov-chg b{animation-duration:.01s} }
+@media (prefers-reduced-motion:reduce){ .ov-run *,.ov-chg::before,.ov-chg span,.ov-chg b{animation-duration:.01s} }
 </style>
 </head>
 <body>
@@ -1240,32 +1263,43 @@ function _ovScore(team, n){
       {backgroundColor:'rgba(245,197,24,0)'}
     ], {duration:1200, easing:'ease-out'});
   }
-  // 画面の下まん中に、点を取ったチームのロゴ・チーム名・今のスコアを出す（3秒ほど）
+  // 画面の下まん中に、テレビ中継のような得点の帯を出す（5秒ほど）
+  //  1) 両チームの色のブロックが、まん中から左右へカタカタと伸びる
+  //  2) 細い紺の帯になって、まん中に「○回表/裏」
+  //  3) 帯が太くなり、ロゴ・チーム名・点数が出る（点数はまだ入る前の数）
+  //  4) 点を取ったチームの数字が、大きな赤い数字で上から飛び出して、元の大きさに縮んで収まる
   var st=_ltState||{};
-  var col = team==='away' ? (st.awayColor||'#c8102e') : (st.homeColor||'#1a56a0');
-  var logo = (typeof _teamLogos==='object' && _teamLogos) ? _teamLogos[team] : '';
+  var aC=st.awayColor||'#c8102e', hC=st.homeColor||'#1a56a0';
+  var L=(typeof _teamLogos==='object' && _teamLogos) ? _teamLogos : {};
   var aN=st.aab||'先攻', hN=st.hnm||'後攻';
-  var aT=g('ov-score-away') ? g('ov-score-away').textContent : '0';
-  var hT=g('ov-score-home') ? g('ov-score-home').textContent : '0';
+  var aT=Number(g('ov-score-away') ? g('ov-score-away').textContent : 0)||0;
+  var hT=Number(g('ov-score-home') ? g('ov-score-home').textContent : 0)||0;
+  var innTx=(st.inn||1)+'回'+(st.top!==false?'表':'裏');
   var old=g('ov-run'); if(old&&old.parentNode) old.parentNode.removeChild(old);
   var t=document.createElement('div');
   t.id='ov-run'; t.className='ov-run';
-  t.style.setProperty('--rc', col);
-  t.innerHTML='<div class="ov-run-in">'+
-      '<img class="ov-run-logo" alt="">'+
-      '<div class="ov-run-mid"><div class="ov-run-k">得点</div><div class="ov-run-tn"></div></div>'+
-      '<div class="ov-run-n"></div>'+
-      '<div class="ov-run-sc"><span class="a"></span><span class="v"></span><span class="h"></span></div>'+
+  t.style.setProperty('--ac', aC); t.style.setProperty('--hc', hC);
+  t.innerHTML=
+    '<div class="sb-blk l"></div><div class="sb-blk r"></div>'+
+    '<div class="sb-band">'+
+      '<div class="sb-side a"><img class="sb-logo" alt=""><span class="sb-bar"></span><span class="sb-tn"></span><span class="sb-num"></span></div>'+
+      '<div class="sb-inn"></div>'+
+      '<div class="sb-side h"><span class="sb-num"></span><span class="sb-tn"></span><span class="sb-bar"></span><img class="sb-logo" alt=""></div>'+
     '</div>';
-  var im=t.querySelector('.ov-run-logo');
-  if(logo) im.src=logo; else im.style.display='none';
-  t.querySelector('.ov-run-tn').textContent = team==='away' ? aN : hN;
-  t.querySelector('.ov-run-n').textContent='+'+n;
-  t.querySelector('.ov-run-sc .a').textContent=aN+' '+aT;
-  t.querySelector('.ov-run-sc .v').textContent='−';
-  t.querySelector('.ov-run-sc .h').textContent=hT+' '+hN;
+  var sa=t.querySelector('.sb-side.a'), sh=t.querySelector('.sb-side.h');
+  [[sa,aN,L.away,aT,'away'],[sh,hN,L.home,hT,'home']].forEach(function(x){
+    x[0].querySelector('.sb-tn').textContent=x[1];
+    var im=x[0].querySelector('.sb-logo'); if(x[2]) im.src=x[2]; else im.style.visibility='hidden';
+    var num=x[0].querySelector('.sb-num');
+    num.textContent = x[4]===team ? (x[3]-n) : x[3];   // はじめは「入る前」の点
+    if(x[4]===team){
+      num.classList.add('up');
+      setTimeout(function(){ num.textContent=x[3]; num.classList.add('go'); }, 1250);
+    }
+  });
+  t.querySelector('.sb-inn').textContent=innTx;
   document.body.appendChild(t);
-  setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 3300);
+  setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 5200);
 }
 function _ovChange(now){
   var ov=g('ov'); if(!ov) return;
