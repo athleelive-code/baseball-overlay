@@ -99,10 +99,12 @@ button:active{background:#30363d}
    得点の段との間は、押し間違えないように広めにあける */
 .mid{flex:1 1 auto;display:flex;gap:var(--gap);margin-top:calc(var(--sep) - var(--gap))}
 /* B・S・O の列はダイヤモンドより広くとる（ドットを大きくするため。ダイヤモンドは左・中・右で押すので狭くてよい）*/
-.cnts{flex:1.5 1 0;min-width:0;display:flex;flex-direction:column;gap:var(--gap)}
+.cnts{flex:.9 1 0;min-width:0;display:flex;flex-direction:column;gap:var(--gap)}
 /* 3段は空いている高さいっぱいまで伸ばす */
 .crow{flex:1 1 0;min-height:var(--tap);display:flex;gap:var(--gap)}
 .crow button{flex:none;font-size:.8em;padding:.3em .4em;color:#8b949e}
+/* B・S・O を1つ減らす「−」 */
+.crow button.minus{width:1.7em;min-width:0;font-size:1.3em;font-weight:900;padding:0;color:#c9d1d9}
 /* 文字（B・S・O）とドットは横に並べる。ドットと文字は枠の大きさに合わせて大きくなる
    （cqh＝枠の高さの1%、cqw＝枠の幅の1%。対応していない古いブラウザでは em の大きさのまま）*/
 .cnt{flex:1;min-width:0;min-height:var(--tap);container-type:size;background:#161b22;border:1px solid #30363d;border-radius:.6em;padding:.45em .2em;
@@ -294,12 +296,12 @@ button:active{background:#30363d}
   </div>
 </div>
 
-<!-- 左に B・S・O（押すと1つ増える、右の「戻す」で1つ減る）、右に走者 -->
+<!-- 左に B・S・O（押すと1つ増える、右の「−」で1つ減る）、右に走者 -->
 <div class="mid">
 <div class="cnts">
-  <div class="crow"><div class="cnt b" id="cnt-b"><div class="l">B</div><div class="d" id="d-b"></div></div><button data-dec="b">戻す</button></div>
-  <div class="crow"><div class="cnt s" id="cnt-s"><div class="l">S</div><div class="d" id="d-s"></div></div><button data-dec="s">戻す</button></div>
-  <div class="crow"><div class="cnt o" id="cnt-o"><div class="l">O</div><div class="d" id="d-o"></div></div><button data-dec="o">戻す</button></div>
+  <div class="crow"><div class="cnt b" id="cnt-b"><div class="l">B</div><div class="d" id="d-b"></div></div><button class="minus" data-dec="b" aria-label="Bを1つ減らす">−</button></div>
+  <div class="crow"><div class="cnt s" id="cnt-s"><div class="l">S</div><div class="d" id="d-s"></div></div><button class="minus" data-dec="s" aria-label="Sを1つ減らす">−</button></div>
+  <div class="crow"><div class="cnt o" id="cnt-o"><div class="l">O</div><div class="d" id="d-o"></div></div><button class="minus" data-dec="o" aria-label="Oを1つ減らす">−</button></div>
 </div>
 
 <div class="card dia">
@@ -320,7 +322,7 @@ button:active{background:#30363d}
 <div class="acts">
   <button id="a-next">次の打者</button>
   <button id="a-change">攻守交代</button>
-  <button id="a-undo">1手戻す</button>
+  <button id="a-undo">1つ戻す</button>
   <button id="a-reset">試合リセット</button>
 </div>
 
@@ -455,7 +457,7 @@ function total(team){
 // ・最終回の表が終わって後攻がリード → 裏は「×」にして試合終了
 // ・最終回（延長の回）の裏が終わって点差がある → 試合終了
 // ・最終回以降の裏に後攻が勝ち越した → サヨナラで試合終了（その回の得点に x）
-// 同点なら延長へ進む。間違えたときは「終了を取り消す」か「1手戻す」
+// 同点なら延長へ進む。間違えたときは「終了を取り消す」か「1つ戻す」
 function isFinal(){ return S.inn >= S.maxInn; }
 function endGame(reason){
   S.ge = {on:true, reason:reason || ''};
