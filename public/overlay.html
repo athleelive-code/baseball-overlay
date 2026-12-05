@@ -439,7 +439,7 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 #ov-bd1,#ov-bd2,#ov-bd3,#ov-sd1,#ov-sd2,#ov-od1,#ov-od2{transform-box:fill-box;transform-origin:center}
 .ov-total-num{display:inline-block}
 /* 得点の帯（_ovScore）。テレビ中継の得点表示のような出方 */
-.ov-run{position:fixed;left:50%;bottom:150px;width:1180px;height:74px;margin-left:-590px;z-index:50;pointer-events:none;
+.ov-run{position:fixed;left:50%;bottom:56px;width:1180px;height:74px;margin-left:-590px;z-index:50;pointer-events:none;
   animation:sbOut .45s ease 4.7s forwards}
 @keyframes sbOut{to{opacity:0;transform:translateY(30px)}}
 /* 1) まん中から左右へ伸びるブロック（左＝先攻の色、右＝後攻の色） */
@@ -1296,6 +1296,51 @@ function _ovScore(team, n){
   t.querySelector('.sb-inn').textContent=innTx;
   document.body.appendChild(t);
   setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 5200);
+  _ovScoreExpand(team, st.inn||1);
+  // 帯が右下の打者の枠と重なるので、帯が出ているあいだだけ打者の枠を薄く消しておく
+  var bw=g('ov-bat-wrap');
+  if(bw && bw.animate){
+    bw.animate([{opacity:1},{opacity:0,offset:.06},{opacity:0,offset:.93},{opacity:1}],
+      {duration:5200, easing:'ease', composite:'replace'});
+  }
+}
+// 得点の帯と同時に、左上のスコアのイニング表をスライド展開して、点が入った回のマスを光らせる。
+// もともと開いていたとき（スコア表を出している・クーリング中など）は、開け閉めはせず光らせるだけ。
+// 帯が消えるころ（約5秒）に、自分で開いたときだけ閉じる
+var _ovExpTimer=null, _ovExpMine=false;
+function _ovScoreExpand(team, inn){
+  var sc=document.querySelector('.ov-score');
+  var wasOpen=!!document.querySelector('.ov-ist-slide.open');
+  if(!wasOpen && sc){
+    sc.classList.add('expanded');
+    document.querySelectorAll('.ov-ist-slide').forEach(function(el){ el.classList.add('open'); });
+    setTimeout(function(){ _fitTeamNames(true); }, 560);
+    _ovExpMine=true;
+  }
+  // 点が入った回のマスを光らせる（展開が開ききるころから）
+  setTimeout(function(){
+    var body=g('ov-ist-body-'+team); if(!body) return;
+    var rows=body.querySelectorAll('tr'); var row=rows[rows.length-1]; if(!row) return;
+    var td=row.querySelectorAll('td')[inn-1]; if(!td||!td.animate) return;
+    td.animate([
+      {backgroundColor:'rgba(255,36,72,0)',   color:'#fff', transform:'scale(1)'},
+      {backgroundColor:'rgba(255,36,72,.85)', color:'#fff', transform:'scale(1.25)', offset:.12},
+      {backgroundColor:'rgba(255,36,72,.6)',  color:'#fff', transform:'scale(1)',    offset:.3},
+      {backgroundColor:'rgba(255,36,72,.6)',  color:'#fff', transform:'scale(1)',    offset:.85},
+      {backgroundColor:'rgba(255,36,72,0)',   color:'#fff', transform:'scale(1)'}
+    ], {duration:4300, easing:'ease-out'});
+  }, wasOpen ? 0 : 450);
+  if(_ovExpTimer) clearTimeout(_ovExpTimer);
+  _ovExpTimer=setTimeout(function(){
+    _ovExpTimer=null;
+    if(!_ovExpMine) return;
+    _ovExpMine=false;
+    // ほかの理由（スコア表ボタン・クーリング・試合終了）で開いているなら閉じない
+    if(_scoreDispTimer || _coolHoldScore || _endHoldScore) return;
+    if(sc) sc.classList.remove('expanded');
+    document.querySelectorAll('.ov-ist-slide').forEach(function(el){ el.classList.remove('open'); });
+    setTimeout(function(){ _fitTeamNames(true); }, 560);
+  }, 5200);
 }
 function _ovChange(now){
   // スコアの帯を軽く裏返す（表と裏が入れ替わった感じ）。文字の演出は出さない
