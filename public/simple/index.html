@@ -132,11 +132,11 @@ button:active{background:#30363d}
 
 /* ダイヤモンド */
 .dia{position:relative;flex:1 1 0;min-width:0;min-height:var(--tap);display:flex;justify-content:center;align-items:center;padding:.1em}
-.dia svg{position:absolute;left:0;top:22%;width:100%;height:78%}
+.dia svg{height:100%;width:100%}
 .dia .base{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.5);stroke-width:2}
 .dia .base.on{fill:#f5c518;stroke:#c99a0a}
 .dia .hp{fill:rgba(255,255,255,.35)}
-.dia .zone{position:absolute;top:22%;bottom:0;width:33.34%;min-width:0;min-height:0;
+.dia .zone{position:absolute;top:0;bottom:0;width:33.34%;min-width:0;min-height:0;
   background:transparent;border:none;border-radius:.6em;padding:0}
 .dia .zone[data-base="3"]{left:0}
 .dia .zone[data-base="2"]{left:33.33%;bottom:40%}
@@ -149,13 +149,9 @@ button:active{background:#30363d}
 /* 塁から塁へ指でなぞってランナーを動かせるように、ダイヤモンドの上では画面を動かさない */
 .dia{touch-action:none}
 .dia .drag-from{background:rgba(245,197,24,.12)}
-/* ダイヤモンドの上の「走者アウト」：ランナーをここまでなぞると、そのランナーがアウト
-   （アウトが1つ増える。ボール・ストライクはそのまま＝打者は続く） */
-.dia .outdrop{position:absolute;left:.25em;right:.25em;top:.25em;height:calc(22% - .5em);
-  border:2px dashed rgba(248,81,73,.45);border-radius:.5em;color:#f85149;
-  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85em;opacity:.65;pointer-events:none}
-.dia.dragging .outdrop{opacity:1;background:rgba(248,81,73,.12)}
-.dia .outdrop.hot{background:rgba(248,81,73,.4);color:#fff;border-style:solid}
+/* 塁の長押し（走者アウト）：押しているあいだ赤くなっていく */
+.dia .zone.pressing{animation:holdOut .6s linear forwards}
+@keyframes holdOut{from{background:rgba(248,81,73,0)}to{background:rgba(248,81,73,.45)}}
 .dia .zone[data-base="1"]{right:0}
 .dia .zone:active{background:rgba(255,255,255,.06)}
 
@@ -326,8 +322,6 @@ button:active{background:#30363d}
     <rect class="base" id="base-1" x="88" y="42" width="20" height="20" rx="4" transform="rotate(45 98 52)"/>
     <rect class="base" id="base-3" x="14" y="42" width="20" height="20" rx="4" transform="rotate(45 24 52)"/>
   </svg>
-  <!-- 上の帯：ランナーをここまでなぞると走者アウト -->
-  <div class="outdrop" id="out-drop">↑ 走者アウト</div>
   <!-- 塁の絵は小さいので、押すところは左・まん中・右の3つに大きく分ける -->
   <button class="zone" data-base="3" aria-label="三塁"></button>
   <button class="zone" data-base="2" aria-label="二塁"></button>
@@ -949,67 +943,64 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-dec]'), function(b
 Array.prototype.forEach.call(document.querySelectorAll('[data-run]'), function(b){
   tap(b, function(){ addRun(b.getAttribute('data-run'), Number(b.getAttribute('data-d'))); });
 });
-// ── ランナーを指でなぞって動かす ─────────────────────────────────────
-// ランナーのいる塁から別の塁へなぞると、ランナーがそこへ移る（盗塁・進塁）。
-// ホームの「＋1」までなぞると、ランナーが帰って攻撃中のチームに1点。
-// 動かさずに離したときは、今までどおり押した塁の出し入れになる
-var dragFrom = 0, dragX = 0, dragY = 0, dragMoved = false;
-function spotAt(x, y){
-  var od = g('out-drop').getBoundingClientRect();
-  if(x >= od.left - 8 && x <= od.right + 8 && y <= od.bottom) return {out:true, el:g('out-drop')};
-  var el = document.elementFromPoint(x, y);
-  while(el && el !== document.body){
-    if(el.id === 'home-run') return {home:true, el:el};
-    if(el.classList && el.classList.contains('zone')) return {base:Number(el.getAttribute('data-base')), el:el};
-    el = el.parentNode;
-  }
-  return null;
+// ── ランナーを指で動かす ─────────────────────────────────────────────
+// なぞる：ランナーが「1つ先の塁」へ進む。どこで指を離しても1つだけ（飛び越し・誤得点を防ぐ）。
+//         三塁からなぞるとホームインで攻撃中のチームに1点。進む先にランナーがいるときは動かさない。
+// 長押し（0.6秒）：そのランナーが走者アウト。アウトが1つ増え、ボール・ストライクはそのまま。
+// 動かさずにすぐ離したときは、今までどおり押した塁の出し入れ
+var dragFrom = 0, dragX = 0, dragY = 0, dragMoved = false, holdTimer = null, holdZone = null;
+function stopHold(){
+  if(holdTimer){ clearTimeout(holdTimer); holdTimer = null; }
+  if(holdZone){ holdZone.classList.remove('pressing'); holdZone = null; }
 }
 Array.prototype.forEach.call(document.querySelectorAll('.zone'), function(z){
   z.addEventListener('pointerdown', function(ev){
     var n = Number(z.getAttribute('data-base'));
-    dragFrom = S.r[n] ? n : 0;          // ランナーのいない塁からはなぞれない
+    dragFrom = S.r[n] ? n : 0;          // ランナーのいない塁からはなぞれない・長押しできない
     dragX = ev.clientX; dragY = ev.clientY; dragMoved = false;
-    if(dragFrom) z.classList.add('drag-from');
+    stopHold();
+    if(!dragFrom || ended()) return;
+    z.classList.add('drag-from');
+    holdZone = z; z.classList.add('pressing');
+    holdTimer = setTimeout(function(){
+      holdTimer = null;
+      if(!dragFrom) return;
+      var from = dragFrom; dragFrom = 0;
+      z.classList.remove('pressing', 'drag-from'); holdZone = null;
+      dragMoved = true;                 // このあと来る「押した」は無視する
+      push();
+      S.r[from] = false;
+      S.o++;
+      if(S.o >= 3) half();
+      commit();
+      if(navigator.vibrate){ try{ navigator.vibrate([20, 60, 20]); }catch(e){} }
+    }, 600);
   });
 });
+document.addEventListener('pointermove', function(ev){
+  if(holdTimer && Math.abs(ev.clientX - dragX) + Math.abs(ev.clientY - dragY) >= 12) stopHold();
+});
 document.addEventListener('pointerup', function(ev){
+  stopHold();
   var from = dragFrom; dragFrom = 0;
   Array.prototype.forEach.call(document.querySelectorAll('.drag-from'), function(e){ e.classList.remove('drag-from'); });
   if(!from) return;
   if(Math.abs(ev.clientX - dragX) + Math.abs(ev.clientY - dragY) < 25) return;   // 動かしていない＝ふつうに押した
-  var to = spotAt(ev.clientX, ev.clientY);
-  if(!to || to.base === from) return;
-  dragMoved = true;                     // このあと来る「押した」は無視する
-  push();
-  S.r[from] = false;
-  if(to.out){
-    // 走者アウト：ランナーを消してアウトを1つ。ボール・ストライクはそのまま
-    S.o++;
-    if(S.o >= 3) half();
-    commit();
-    if(navigator.vibrate){ try{ navigator.vibrate([12, 60, 12]); }catch(e){} }
+  dragMoved = true;
+  var to = from + 1;                    // 1つ先だけ
+  if(to <= 3 && S.r[to]){               // 先にランナーがいる：動かさない
+    if(navigator.vibrate){ try{ navigator.vibrate(60); }catch(e){} }
     return;
   }
-  if(to.home){ addRun(S.top ? 'away' : 'home', 1, true); }
-  else { S.r[to.base] = true; commit(); }
-  glow(to.el);
+  push();
+  S.r[from] = false;
+  var target;
+  if(to === 4){ addRun(S.top ? 'away' : 'home', 1, true); target = g('home-run'); }
+  else { S.r[to] = true; commit(); target = document.querySelector('.zone[data-base="' + to + '"]'); }
+  if(target) glow(target);
   if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
 });
-document.addEventListener('pointermove', function(ev){
-  if(!dragFrom) return;
-  var dia = document.querySelector('.dia');
-  dia.classList.add('dragging');
-  var t = spotAt(ev.clientX, ev.clientY);
-  g('out-drop').classList.toggle('hot', !!(t && t.out));
-});
-function endDragLook(){
-  var dia = document.querySelector('.dia');
-  dia.classList.remove('dragging');
-  g('out-drop').classList.remove('hot');
-}
-document.addEventListener('pointerup', endDragLook, true);
-document.addEventListener('pointercancel', function(){ dragFrom = 0; endDragLook(); });
+document.addEventListener('pointercancel', function(){ dragFrom = 0; stopHold(); });
 // 次に指を置いたら、なぞった印は消す（なぞったあとに「押した」が来ない端末もあるため）
 document.addEventListener('pointerdown', function(){ dragMoved = false; }, true);
 
