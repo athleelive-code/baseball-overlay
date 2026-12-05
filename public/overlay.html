@@ -8,6 +8,8 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif}
 :root{--red:#c8102e}
 html,body{background:transparent;width:100%;height:100%;overflow:hidden}
+/* 4K など、1920×1080 より大きい画面では、1920×1080 で組んだ画面をそのまま拡大して描く（_ovFit） */
+body.ov-scaled{width:1920px!important;height:1080px!important;transform-origin:0 0}
 @keyframes scoreFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes scoreFadeOut{from{opacity:1}to{opacity:0}}
 #score-big-overlay.fading-in{animation:scoreFadeIn .4s ease both}
@@ -1658,7 +1660,7 @@ function _tickerBuild(){
   var decide=function(){
     if(decided) return;
     decided=true;
-    var room=(bar ? bar.clientWidth : window.innerWidth) - 8;
+    var room=(bar ? bar.clientWidth : _ovLW()) - 8;
     if(track.scrollWidth <= room){
       track.classList.add('fit');
     }else{
@@ -1743,10 +1745,34 @@ function _adTopStart(){
     _adTopTimer=setInterval(_adTopPaint, sec*1000);
   }
 }
+// ── 画面の大きさに合わせて拡大（4K 配信用） ──────────────────────────
+// オーバーレイは 1920×1080 で組んである。OBS のブラウザソースを 3840×2160（4K）や
+// 2560×1440 にしたときは、1920×1080 の画面を丸ごと拡大して描くので、配置は同じまま
+// 文字もくっきり出る。1920×1080 以下のときは今までどおり（何もしない）
+function _ovFit(){
+  var b=document.body; if(!b) return;
+  var w=window.innerWidth||0, h=window.innerHeight||0;
+  var z=Math.min(w/1920, h/1080);
+  if(w && h && z>1.01){
+    b.classList.add('ov-scaled');
+    b.style.transform='scale('+z+')';
+  }else{
+    b.classList.remove('ov-scaled');
+    b.style.transform='';
+  }
+}
+// 並べ方の計算に使う画面の幅（拡大しているときは 1920 として計算する）
+function _ovLW(){
+  return (document.body && document.body.classList.contains('ov-scaled')) ? 1920 : (window.innerWidth||1920);
+}
+_ovFit();
+window.addEventListener('resize', _ovFit);
+document.addEventListener('DOMContentLoaded', _ovFit);
+
 // 1列に並べられる幅（オーバーレイの縮小前の単位）。左上のスコア表がイニングを
 // 開いて広がったときにも重ならないよう、広がったときの右端を基準にする
 function _adTopRowMax(){
-  var W = window.innerWidth || 1920;
+  var W = _ovLW();
   var scoreRight = 20 + Math.max(0, W*0.45 - 10) * 0.8;   // .ov-score.expanded の右端
   var avail = (W - 20 - scoreRight - 24) / (0.8*_adTopScale);   // 右上の枠は .8×大きさ で描かれる
   return Math.max(300, Math.min(1800, Math.floor(avail)));
