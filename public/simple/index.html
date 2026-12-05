@@ -148,6 +148,8 @@ button:active{background:#30363d}
 .dia .homerun:active span{background:rgba(88,166,255,.35)}
 /* 塁から塁へ指でなぞってランナーを動かせるように、ダイヤモンドの上では画面を動かさない */
 .dia{touch-action:none}
+/* 長押ししても、ブラウザの文字選択や「共有・印刷…」のメニューを出さない */
+.dia,.dia *,.cnt,.crow button,.acts button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .dia .drag-from{background:rgba(245,197,24,.12)}
 /* 塁の長押し（走者アウト）：押しているあいだ赤くなっていく */
 .dia .zone.pressing{animation:holdOut .6s linear forwards}
@@ -1001,6 +1003,12 @@ document.addEventListener('pointerup', function(ev){
   if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(e){} }
 });
 document.addEventListener('pointercancel', function(){ dragFrom = 0; stopHold(); });
+// 長押しで出るブラウザのメニュー（戻る・共有・印刷…）を止める。文字を入れる欄だけは今までどおり
+document.addEventListener('contextmenu', function(ev){
+  var t = ev.target;
+  if(t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  ev.preventDefault();
+});
 // 次に指を置いたら、なぞった印は消す（なぞったあとに「押した」が来ない端末もあるため）
 document.addEventListener('pointerdown', function(){ dragMoved = false; }, true);
 
