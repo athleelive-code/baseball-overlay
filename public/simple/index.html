@@ -204,6 +204,8 @@ button:active{background:#30363d}
 .reg .n{flex:1;min-width:0;font-size:.85em;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reg button{flex:none;font-size:.72em;padding:.3em .5em}
 .reg .del{color:#f85149}
+.reg .rlogo{min-width:var(--tap);display:flex;align-items:center;justify-content:center}
+.reg .rlogo img{height:1.8em;width:auto;max-width:3em;object-fit:contain}
 #reg-copyall{font-size:.8em}
 .wipe{font-size:.8em;color:#f85149;margin-top:var(--sep)}
 .nmode{display:flex;gap:var(--gap)}
@@ -364,6 +366,26 @@ button:active{background:#30363d}
       <button id="nm-full" data-nm="full">フルネーム</button>
     </div>
 
+    <div class="sh">選手名を配信に出す</div>
+    <div class="note">チームのアプリから名前が出せるかどうかを、こちらで決められます。「出さない」にすると、いま出ている名前とスタメンもすぐ消えます。</div>
+    <div class="nmode">
+      <button id="lton-1" data-lton="1">出す</button>
+      <button id="lton-0" data-lton="0">出さない</button>
+    </div>
+    <div class="nmode">
+      <button id="ltatk-1" data-ltatk="1">攻撃中のチームだけ</button>
+      <button id="ltatk-0" data-ltatk="0">両チームとも</button>
+    </div>
+    <div class="note">「攻撃中のチームだけ」のときは、守っているチームのアプリからは名前が出せません。攻守が入れ替わると、出ていた名前は自動で消えます。</div>
+    <button id="lt-hide">いま出ている名前を消す</button>
+
+    <div class="sh">チームのロゴ</div>
+    <div class="note">下の「大会の参加チーム」の「ロゴ」で、チームごとに1回登録すれば、スコア・選手名・スタメン表・チームのアプリのすべてに出ます。</div>
+    <div class="nmode">
+      <button id="logo-1" data-logoon="1">ロゴを出す</button>
+      <button id="logo-0" data-logoon="0">ロゴを出さない</button>
+    </div>
+
     <div class="sh">選手名の表示（配信画面）</div>
     <div class="note">チームのアプリで「出す」を押したときに出る、選手名の位置と大きさです。</div>
     <div class="ltset"><span>位置</span>
@@ -415,6 +437,8 @@ function newGame(keep){
     aid:(keep && keep.aid) || '', hid:(keep && keep.hid) || '',
     nameMode:(keep && keep.nameMode) || 'sei',
     // 選手名の表示：位置（br 右下 / bl 左下 / bc まん中下）・大きさ（倍率）・高さ（下の端から上げる量）
+    logoOn:!(keep && keep.logoOn === false),   // チームのロゴを配信に出すか
+    ltOn:!(keep && keep.ltOn === false), ltAtk:!(keep && keep.ltAtk === false),   // 選手名を出すか・攻撃中のチームだけにするか
     ltPos:(keep && keep.ltPos) || 'br', ltSize:(keep && keep.ltSize) || 1, ltLift:(keep && keep.ltLift) || 0,   // 配信に出す選手名：'sei'＝苗字だけ / 'full'＝フルネーム   // この試合の先攻・後攻（大会の参加チームの印）
     gameId: Date.now()
   };
@@ -774,6 +798,7 @@ function broadcast(){
       r:{1:S.r[1], 2:S.r[2], 3:S.r[3]},
       aab:S.aab, hnm:S.hnm, aid:S.aid || '', hid:S.hid || '', nameMode:S.nameMode === 'full' ? 'full' : 'sei',
       ltPos:S.ltPos || 'br', ltSize:Number(S.ltSize) || 1, ltLift:Number(S.ltLift) || 0,
+      ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
       asc:S.asc.slice(), hsc:S.hsc.slice(),
       gameId:S.gameId,
       // 簡易版で使わないものは、はっきり切っておく
@@ -797,6 +822,7 @@ function connect(){
     broadcast();
     // 大会の参加チーム（サーバーが起き直して忘れていても、ここから戻す）
     if(REG.at) regSend();
+    sendTeamCfg();
     try{ ws.send(JSON.stringify({_req:'teams'})); }catch(e){}
   };
   ws.onclose = function(){
@@ -1069,7 +1095,7 @@ tap(g('a-reset'),  function(){
   push();
   EDIT = null;
   S = newGame({maxInn:S.maxInn, aab:S.aab, hnm:S.hnm, aid:S.aid, hid:S.hid, nameMode:S.nameMode,
-    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift});
+    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn});
   commit();
   toast('リセットしました');
 });
@@ -1130,12 +1156,19 @@ function paintShare(){
     return '<div class="reg"><span class="n">' + esc(t.name) + '</span>' +
       '<button data-rcopy="' + t.id + '">URLコピー</button>' +
       '<button data-rqr="' + t.id + '">QR</button>' +
+      '<button class="rlogo" data-rlogo="' + t.id + '">' + (t.logo ? '<img src="' + t.logo + '" alt="">' : 'ロゴ') + '</button>' +
       '<button class="del" data-rdel="' + t.id + '">消す</button></div>';
   }).join('') : '<div class="note">まだ登録がありません</div>';
   g('reg-copyall').hidden = !REG.list.length;
   g('reg-wipe').hidden = !REG.list.length;
   g('nm-sei').className = S.nameMode === 'full' ? '' : 'on';
   g('nm-full').className = S.nameMode === 'full' ? 'on' : '';
+  g('logo-1').className = S.logoOn !== false ? 'on' : '';
+  g('logo-0').className = S.logoOn === false ? 'on' : '';
+  g('lton-1').className = S.ltOn !== false ? 'on' : '';
+  g('lton-0').className = S.ltOn === false ? 'on' : '';
+  g('ltatk-1').className = S.ltAtk !== false ? 'on' : '';
+  g('ltatk-0').className = S.ltAtk === false ? 'on' : '';
   Array.prototype.forEach.call(document.querySelectorAll('[data-lt]'), function(b){
     var k = b.getAttribute('data-lt'), v = b.getAttribute('data-v');
     var cur = k === 'ltPos' ? (S.ltPos || 'br') : String(Number(S[k]) || (k === 'ltSize' ? 1 : 0));
@@ -1175,6 +1208,7 @@ g('reg-list').addEventListener('click', function(ev){
   var id;
   if((id = b.getAttribute('data-rcopy'))) copyText(teamUrl(id));
   else if((id = b.getAttribute('data-rqr'))) showTeamQr(id);
+  else if((id = b.getAttribute('data-rlogo'))) pickLogo(id);
   else if((id = b.getAttribute('data-rdel'))){
     var t = regById(id);
     if(!t || !confirm(t.name + ' を一覧から消しますか？\nこのチームのURLは使えなくなります。')) return;
@@ -1198,7 +1232,7 @@ tap(g('reg-copyall'), function(){
 function ltTry(){
   if(!ws || ws.readyState !== 1){ toast('オーバーレイにつながっていません'); return; }
   try{
-    ws.send(JSON.stringify({_lt:true, team:'away', on:true, sec:5, tn:S.aab,
+    ws.send(JSON.stringify({_lt:true, test:true, team:'away', on:true, sec:5, tn:S.aab,
       p:{num:'10', name:S.nameMode === 'full' ? '山田 太郎' : '山田', yomi:S.nameMode === 'full' ? 'やまだ たろう' : 'やまだ', pos:'6', order:1}}));
   }catch(e){}
 }
@@ -1211,6 +1245,76 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-lt]'), function(b)
   });
 });
 tap(g('lt-try'), ltTry);
+// ── チームのロゴ ──
+// 参加チームごとに1回登録すると、この試合の先攻・後攻に選んだとき、
+// 配信画面（スコア・選手名・スタメン）とチームのアプリにまとめて送る
+function sendTeamCfg(){
+  if(!S.aid && !S.hid) return;   // 一覧から選んでいないときは送らない（通常版のロゴ設定を消さないため）
+  if(!ws || ws.readyState !== 1) return;
+  var on = S.logoOn !== false, a = regById(S.aid), h = regById(S.hid);
+  try{ ws.send(JSON.stringify({_teamcfg:true, away:on && a && a.logo || '', home:on && h && h.logo || ''})); }catch(e){}
+}
+var LOGO_FOR = '';
+var logoInput = document.createElement('input');
+logoInput.type = 'file'; logoInput.accept = 'image/*'; logoInput.hidden = true;
+document.body.appendChild(logoInput);
+function pickLogo(id){
+  var t = regById(id); if(!t) return;
+  if(t.logo && !confirm(t.name + ' のロゴを登録し直しますか？\n（「キャンセル」でそのまま）')){
+    if(confirm(t.name + ' のロゴを外しますか？')){ delete t.logo; regChanged(); sendTeamCfg(); toast('ロゴを外しました'); }
+    return;
+  }
+  LOGO_FOR = id; logoInput.value = ''; logoInput.click();
+}
+// 画像は小さく縮めてから持つ（長い辺 240px。通信と保存を軽くするため）
+logoInput.addEventListener('change', function(){
+  var f = logoInput.files && logoInput.files[0], t = regById(LOGO_FOR);
+  if(!f || !t) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var k = Math.min(1, 240 / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      t.logo = c.toDataURL('image/png');
+      regChanged(); sendTeamCfg();
+      toast(t.name + ' のロゴを登録しました');
+    };
+    img.onerror = function(){ toast('この画像は読み込めませんでした'); };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-logoon]'), function(b){
+  tap(b, function(){
+    S.logoOn = b.getAttribute('data-logoon') === '1';
+    commit(); paintShare(); sendTeamCfg();
+    toast(S.logoOn ? 'チームのロゴを出します' : 'チームのロゴを出しません');
+  });
+});
+// 選手名を出す／出さない、攻撃中のチームだけ／両チームとも
+Array.prototype.forEach.call(document.querySelectorAll('[data-lton]'), function(b){
+  tap(b, function(){
+    S.ltOn = b.getAttribute('data-lton') === '1';
+    commit(); paintShare();
+    toast(S.ltOn ? 'チームのアプリから選手名を出せます' : '選手名は配信に出しません');
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-ltatk]'), function(b){
+  tap(b, function(){
+    S.ltAtk = b.getAttribute('data-ltatk') === '1';
+    commit(); paintShare();
+    toast(S.ltAtk ? '攻撃中のチームだけ名前を出せます' : '両チームとも名前を出せます');
+  });
+});
+// いま出ている選手名を、こちらから消す（チームの人が消し忘れたとき）
+tap(g('lt-hide'), function(){
+  if(!ws || ws.readyState !== 1){ toast('オーバーレイにつながっていません'); return; }
+  try{ ws.send(JSON.stringify({_lt:true, op:true, on:false})); }catch(e){}
+  toast('選手名を消しました');
+});
 // 配信に出す選手名（苗字だけ／フルネーム）
 Array.prototype.forEach.call(document.querySelectorAll('[data-nm]'), function(b){
   tap(b, function(){
@@ -1226,7 +1330,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-nm]'), function(b)
     push();
     if(side === 'away'){ S.aid = id; if(t) S.aab = t.name; }
     else { S.hid = id; if(t) S.hnm = t.name; }
-    commit();
+    commit(); sendTeamCfg();
     if(t) toast((side === 'away' ? '先攻：' : '後攻：') + t.name);
   });
 });

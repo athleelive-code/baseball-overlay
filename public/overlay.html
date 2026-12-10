@@ -185,6 +185,19 @@ body.adtop-off .ov-adtop > img,body.adtop-off .ov-adtop > .ov-adtop-grid{
   margin:0;padding:0 4px 0 10px;border-left:1px solid rgba(255,255,255,.1);white-space:nowrap;min-width:0;
 }
 .ov-pcinfo.show{display:flex}
+/* かんたんスコア用のバッテリー（守備側の投手・捕手）。チーム用アプリで守備位置「投」「捕」を入れると出る */
+.ov-sbt{display:none;flex-direction:column;justify-content:center;gap:8px;margin-left:4px;padding:0 8px 0 14px;
+  border-left:1px solid rgba(255,255,255,.12);white-space:nowrap;min-width:0}
+body.simple .ov-sbt.show{display:flex}
+.ov-sbt.flash{animation:sbtIn .5s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes sbtIn{0%{opacity:0;transform:translateX(10px)}100%{opacity:1;transform:none}}
+.sbt-l{display:flex;align-items:center;gap:8px;min-width:0}
+.sbt-tag{flex:none;border-radius:5px;background:var(--sbt-col,#1a56a0);color:#fff;font-size:20px;font-weight:900;padding:3px 8px;line-height:1.1}
+.sbt-nm{font-size:34px;font-weight:900;color:#fff;line-height:1;max-width:210px;overflow:hidden;text-overflow:ellipsis;
+  text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.sbt-nm.sm{font-size:28px;font-weight:800;color:rgba(255,255,255,.88)}
+.sbt-no{font-size:20px;font-weight:800;color:rgba(255,255,255,.65)}
+.sbt-no:empty{display:none}
 .ov-pc-l1,.ov-pc-l2{display:flex;align-items:center}
 .ov-pcinfo-tag{display:flex;align-items:center;flex-shrink:0;border-radius:4px;
   background:var(--team-color-pc,rgba(26,86,160,.9));color:#fff;
@@ -393,14 +406,14 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .ov-lt.in .lt-emb{animation-delay:.3s}
 .ov-lt.in .lt-top{animation-delay:.34s}
 .ov-lt.in .lt-main{animation-delay:.42s}
-.ov-lt.out{animation:ltHideL .28s cubic-bezier(.6,0,.8,.2) both}
+.ov-lt.out{animation:ltHideL .46s cubic-bezier(.6,0,.6,1) both}
 .ov-ltw.pos-br .ov-lt.out{animation-name:ltHideR}
 @keyframes ltRevealL{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
 @keyframes ltRevealR{0%{clip-path:inset(0 0 0 100%)}100%{clip-path:inset(0 0 0 0)}}
 @keyframes ltBar{0%{width:100%}45%{width:100%}100%{width:8px}}
 @keyframes ltUp{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:none}}
-@keyframes ltHideL{0%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 100% 0 0);opacity:.6}}
-@keyframes ltHideR{0%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 0 0 100%);opacity:.6}}
+@keyframes ltHideL{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}35%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}100%{clip-path:polygon(0 0,0 0,0 100%,0 100%);opacity:.5}}
+@keyframes ltHideR{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}35%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}100%{clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%);opacity:.5}}
 .lt-emb{flex:none;width:112px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);padding:8px}
 .lt-emb img{max-width:100%;max-height:96px;object-fit:contain}
 .ov-lt.nologo .lt-emb{display:none}
@@ -419,6 +432,60 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .lt-ym{font-size:18px;font-weight:700;color:rgba(255,255,255,.7);letter-spacing:2px;line-height:1.2}
 .lt-ym:empty{display:none}
 .lt-nm{font-size:54px;font-weight:900;color:#fff;line-height:1.05;white-space:nowrap;letter-spacing:2px;overflow:hidden}
+/* プレビュー用（?lt=1）：選手名だけを、画面のまん中に出す */
+body.ltonly > *:not(#ov-ltw){display:none!important}
+body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.ltonly .ov-ltw.pos-bc{
+  left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);transform-origin:center center;transition:none}
+/* ── 対戦表示：バッターの名前の上に、守っているチームのバッテリー（投手・捕手）を「VS」で出す ──
+   守備側のチーム用アプリが、投手・捕手を入れた時点で黙って送っておく（_battery）。
+   バッターの名前が出たときだけ、相手チームの分を一緒に出す */
+.ov-ltw{display:flex;flex-direction:column;align-items:flex-start}
+.ov-ltw.pos-br{align-items:flex-end}
+.ov-ltw.pos-bc{align-items:center}
+.ov-bt{display:none;align-items:center;gap:8px;margin-left:auto;padding-left:18px;white-space:nowrap;
+  border-left:2px solid rgba(255,255,255,.18)}
+.ov-bt.on{display:inline-flex;animation:btIn .45s .7s cubic-bezier(.2,1.2,.4,1) both}
+.ov-bt.swap{animation:btSwap .4s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes btIn{0%{opacity:0;transform:translateX(12px)}100%{opacity:1;transform:none}}
+@keyframes btSwap{0%{opacity:.2}100%{opacity:1}}
+.bt-vs{flex:none;width:28px;height:28px;border-radius:50%;background:#f5c518;color:#111;font-size:13px;font-weight:900;
+  font-style:italic;display:flex;align-items:center;justify-content:center;letter-spacing:-1px}
+.ov-bt.on .bt-vs{animation:btVs .45s .8s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes btVs{0%{transform:scale(0) rotate(-120deg)}100%{transform:none}}
+.bt-tn{display:none}
+.bt-p,.bt-c{display:inline-flex;align-items:baseline;gap:5px}
+.bt-ps{font-size:16px;font-weight:900;color:var(--bt-col,#9ec5ff);background:rgba(255,255,255,.92);border-radius:3px;padding:0 4px;line-height:1.3}
+.bt-p .bt-nm{font-size:24px;font-weight:900;color:#fff}
+.bt-c .bt-nm{font-size:20px;font-weight:800;color:rgba(255,255,255,.8)}
+.bt-no{font-size:16px;font-weight:800;color:rgba(255,255,255,.6)}
+.bt-no:empty{display:none}
+/* 凝った出入り（2026-12 追加）
+   出る：帯が走る → 光の筋が横切る → ロゴがくるっと回って現れる → 背番号が上から落ちる → 名前がぼかしから締まる
+   入れ替わり（同じチームの次の選手）：枠はそのまま、中身だけ上へ抜けて、下から次の選手がせり上がる。帯が一瞬光る
+   消える：中身が先に沈み、枠が端の側へ斜めに畳まれる */
+.lt-shine{position:absolute;top:0;bottom:0;left:-40%;width:35%;z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,.0) 20%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 80%,transparent 100%)}
+.ov-lt.in .lt-shine{animation:ltShine .9s .5s cubic-bezier(.3,.6,.3,1) both}
+.ov-lt.in .lt-emb img{animation:ltEmb .6s .28s cubic-bezier(.2,1.4,.4,1) both}
+.ov-lt.in .lt-num{animation:ltDrop .5s .44s cubic-bezier(.2,1.3,.4,1) both}
+.ov-lt.in .lt-nm{animation:ltFocus .55s .5s cubic-bezier(.2,.8,.2,1) both}
+.ov-lt.in .lt-ym{animation:ltUp .4s .58s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ltShine{0%{left:-40%;opacity:0}15%{opacity:1}100%{left:110%;opacity:0}}
+@keyframes ltEmb{0%{opacity:0;transform:perspective(400px) rotateY(-100deg) scale(.5)}100%{opacity:1;transform:none}}
+@keyframes ltDrop{0%{opacity:0;transform:translateY(-28px) scale(1.3)}100%{opacity:1;transform:none}}
+@keyframes ltFocus{0%{opacity:0;filter:blur(10px);letter-spacing:14px}100%{opacity:1;filter:blur(0);letter-spacing:2px}}
+/* 入れ替わり */
+.ov-lt.swapout .lt-body,.ov-lt.swapout .lt-emb img{animation:ltSwapOut .2s cubic-bezier(.6,0,.8,.2) both}
+.ov-lt.swapin .lt-body{animation:ltSwapIn .42s cubic-bezier(.2,1.2,.4,1) both}
+.ov-lt.swapin .lt-emb img{animation:ltSwapIn .42s .05s cubic-bezier(.2,1.2,.4,1) both}
+.ov-lt.swapin .lt-bar{animation:ltFlash .5s ease-out both}
+.ov-lt.swapin .lt-shine{animation:ltShine .7s .15s cubic-bezier(.3,.6,.3,1) both}
+@keyframes ltSwapOut{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-26px)}}
+@keyframes ltSwapIn{0%{opacity:0;transform:translateY(30px)}100%{opacity:1;transform:none}}
+@keyframes ltFlash{0%{filter:brightness(2.2)}100%{filter:none}}
+/* 消える */
+.ov-lt.out .lt-body,.ov-lt.out .lt-emb{animation:ltSink .18s cubic-bezier(.6,0,.8,.2) both}
+@keyframes ltSink{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(18px)}}
 
 /* ── スタメン（チーム用アプリから。画面のまん中）── */
 .ov-lu{position:fixed;left:50%;top:50%;z-index:46;width:760px;
@@ -437,6 +504,36 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .lu-p{width:64px;text-align:center;font-size:26px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.1);border-radius:6px}
 .lu-n{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:2px}
 .lu-no{width:80px;text-align:right;font-size:28px;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
+/* ── 守備位置（チーム用アプリから。画面のまん中）──
+   球場の絵（外野の扇・内野のダイヤモンド・ベース）に、守っている選手の名前を守備位置ごとに置く。
+   出るときは枠 → 球場 → 投手から右翼手の順に名前がぽんぽんと現れる */
+.ov-df{position:fixed;left:50%;top:50%;z-index:46;width:820px;
+  transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:opacity .35s,transform .45s;
+  background:rgba(8,12,24,.9);border:1px solid rgba(255,255,255,.15);border-top:8px solid var(--lt-col,#c8102e);
+  border-radius:10px;padding:16px 24px 18px}
+.ov-df.on{opacity:1;transform:translate(-50%,-50%)}
+.df-hd{display:flex;align-items:center;gap:16px;margin-bottom:6px}
+.df-hd img{height:60px;width:auto;max-width:110px;object-fit:contain}
+.ov-df.nologo .df-hd img{display:none}
+.df-tn{font-size:34px;font-weight:900;color:#fff;line-height:1.15}
+.df-cap{font-size:17px;font-weight:700;color:#f5c518;letter-spacing:3px}
+.df-field{position:relative;width:772px;height:540px}
+.df-field svg{position:absolute;left:0;top:0;width:772px;height:520px}
+.df-p{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;
+  background:rgba(8,12,24,.88);border:2px solid var(--lt-col,#c8102e);border-radius:24px;padding:3px 14px 3px 4px}
+.df-p .ps{flex:none;width:34px;height:34px;border-radius:50%;background:var(--lt-col,#c8102e);color:#fff;
+  font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.df-p .nm{font-size:28px;font-weight:900;color:#fff;letter-spacing:1px}
+.df-p .no{font-size:20px;font-weight:800;color:rgba(255,255,255,.7)}
+.ov-df.on .df-field svg{animation:dfField .5s .15s ease-out both}
+.ov-df.on .df-p{animation:dfPop .42s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(.45s + var(--i,0) * .08s)}
+@keyframes dfField{0%{opacity:0;transform:scale(.94)}100%{opacity:1;transform:none}}
+@keyframes dfPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+/* スタメンは1番から順に、上からさーっと流れるように出す（1人 0.09秒ずつ遅らせる） */
+.ov-lu.on .lu-hd{animation:luHd .45s cubic-bezier(.2,.8,.2,1) both}
+.ov-lu.on .lu-row{animation:luRow .42s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(.3s + var(--i,0) * .09s)}
+@keyframes luHd{0%{opacity:0;transform:translateY(-14px)}100%{opacity:1;transform:none}}
+@keyframes luRow{0%{opacity:0;transform:translateX(-36px)}100%{opacity:1;transform:none}}
 /* 変わったところの動き（_ovAnim）。SVGのランプは自分の中心で大きくなるように */
 #ov-bd1,#ov-bd2,#ov-bd3,#ov-sd1,#ov-sd2,#ov-od1,#ov-od2{transform-box:fill-box;transform-origin:center}
 .ov-total-num{display:inline-block}
@@ -488,6 +585,8 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 <script>
 // ?simple=1 … スコア・BSO・ダイヤモンドだけの簡易版。中継も同期も通常版と同じ
 if(/[?&]simple=1/.test(location.search)) document.body.classList.add('simple');
+// ?lt=1 … 選手名だけを出す（チーム用アプリのプレビュー用）。まん中に置き、出入りの動きは配信と同じ
+if(/[?&]lt=1/.test(location.search)) document.body.classList.add('ltonly');
 </script>
 
 <!-- 左上：スコア（幅half）＋BSO＋ダイヤモンド -->
@@ -590,6 +689,11 @@ if(/[?&]simple=1/.test(location.search)) document.body.classList.add('simple');
       <div class="ov-pc-l1"><span class="ov-pcinfo-tag">P</span><span class="ov-pcinfo-p" id="ov-pcinfo-p"></span></div>
       <div class="ov-pc-l2"><span class="ov-pcinfo-c" id="ov-pcinfo-c"></span><span class="ov-pcinfo-s" id="ov-pcinfo-s" style="display:none"><span class="v" id="ov-pcinfo-sv"></span><span class="t" id="ov-pcinfo-st"></span></span></div>
     </div>
+    <!-- かんたんスコア用：守っているチームのバッテリー（ダイヤモンドの右のあいたところ）-->
+    <div class="ov-sbt" id="ov-sbt">
+      <div class="sbt-l"><span class="sbt-tag">投</span><span class="sbt-nm" id="sbt-pn"></span><span class="sbt-no" id="sbt-pno"></span></div>
+      <div class="sbt-l" id="sbt-cw"><span class="sbt-tag">捕</span><span class="sbt-nm sm" id="sbt-cn"></span><span class="sbt-no" id="sbt-cno"></span></div>
+    </div>
     <!-- 広告エリア（スライド展開時に表示） -->
     <div class="ov-ad-slide" id="ov-ad-area">
       <img id="ov-ad-img" src="" alt="" style="height:100%;width:auto;max-height:60px;object-fit:contain;display:block;border-radius:4px"/>
@@ -674,7 +778,7 @@ if(/[?&]simple=1/.test(location.search)) document.body.classList.add('simple');
 
 <!-- チーム用アプリ（/team/）から出す選手の名前（左下）-->
 <div class="ov-ltw" id="ov-ltw"><div class="ov-lt" id="ov-lt">
-  <span class="lt-bar"></span>
+  <span class="lt-bar"></span><span class="lt-shine"></span>
   <div class="lt-emb" id="lt-emb"><img id="lt-logo" alt=""></div>
   <div class="lt-body">
     <div class="lt-top"><span class="lt-team" id="lt-team"></span><span class="lt-role" id="lt-role"></span></div>
@@ -682,6 +786,26 @@ if(/[?&]simple=1/.test(location.search)) document.body.classList.add('simple');
       <span class="lt-nmw"><span class="lt-ym" id="lt-ym"></span><span class="lt-nm" id="lt-nm"></span></span></div>
   </div>
 </div></div>
+
+<!-- チーム用アプリから出す守備位置（画面のまん中）-->
+<div class="ov-df" id="ov-df">
+  <div class="df-hd"><img id="df-logo" alt=""><div><div class="df-tn" id="df-tn"></div><div class="df-cap">守備位置</div></div></div>
+  <div class="df-field" id="df-field">
+    <svg viewBox="0 0 772 520" aria-hidden="true">
+      <defs><pattern id="dfStripe" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="30" height="60" fill="#fff" opacity=".18"/></pattern></defs>
+      <path d="M386 500 L70 184 A447 447 0 0 1 702 184 Z" fill="#2f6b3a" stroke="rgba(255,255,255,.55)" stroke-width="3"/>
+      <path d="M386 500 L70 184 A447 447 0 0 1 702 184 Z" fill="url(#dfStripe)" opacity=".25"/>
+      <path d="M386 486 L506 366 L386 246 L266 366 Z" fill="#a8743f" stroke="rgba(255,255,255,.7)" stroke-width="3"/>
+      <path d="M386 470 L490 366 L386 262 L282 366 Z" fill="#3a7d46"/>
+      <circle cx="386" cy="372" r="22" fill="#a8743f"/>
+      <rect x="378" y="364" width="16" height="5" fill="#fff"/>
+      <rect x="497" y="357" width="18" height="18" fill="#fff" transform="rotate(45 506 366)"/>
+      <rect x="377" y="237" width="18" height="18" fill="#fff" transform="rotate(45 386 246)"/>
+      <rect x="257" y="357" width="18" height="18" fill="#fff" transform="rotate(45 266 366)"/>
+      <path d="M377 482 L395 482 L395 490 L386 498 L377 490 Z" fill="#fff"/>
+    </svg>
+  </div>
+</div>
 
 <!-- チーム用アプリから出すスタメン（画面のまん中）-->
 <div class="ov-lu" id="ov-lu">
@@ -878,7 +1002,15 @@ function applyState(s){
   if(!s)return;
   // 全状態（コントローラー）以外は表示に触れない（部分メッセージでカウントを消さない）
   if(s._ctl!==true) return;
+  // 攻守が入れ替わった・「出さない」にした → 出ている選手名を消す
+  (function(){
+    var prev=_ltState, half=s.inn+'-'+(s.top!==false);
+    var changed = prev && (prev.inn+'-'+(prev.top!==false))!==half;
+    if(_ltShownTeam && (s.ltOn===false || (changed && s.ltAtk!==false))) applyLowerThird({on:false});
+    if(s.ltOn===false){ var lu=g('ov-lu'); if(lu) lu.classList.remove('on'); var df=g('ov-df'); if(df) df.classList.remove('on'); }
+  })();
   _ltState=s;   // 選手の名前・スタメンを出すときのチーム名・色に使う
+  _sbtPaint();
   _applyLtLayout(s);
   applyCooling(s.cooling);
   applyTicker(s.ticker && s.ticker.on);
@@ -1398,14 +1530,105 @@ var _ltSeq=0;
 function _ltOut(el, then){
   var seq=++_ltSeq;
   if(!el.classList.contains('in')){ el.classList.remove('out'); if(then) then(); return; }
-  el.classList.remove('in'); void el.offsetWidth; el.classList.add('out');
-  setTimeout(function(){ if(seq!==_ltSeq) return; el.classList.remove('out'); if(then) then(); }, 290);
+  el.classList.remove('in','swapin','swapout'); void el.offsetWidth; el.classList.add('out');
+  setTimeout(function(){ if(seq!==_ltSeq) return; el.classList.remove('out'); if(then) then(); }, 470);
+}
+// 今攻撃しているチーム（'away' 先攻 / 'home' 後攻）。状態が来ていなければ空
+function _ltAtkSide(){ var s=_ltState; return s ? (s.top!==false ? 'away' : 'home') : ''; }
+// 名前を出してよいか。かんたんスコアの「出さない」と「攻撃中のチームだけ」に従う（試しに出すは別）
+function _ltAllowed(d){
+  if(d.test) return true;
+  var s=_ltState; if(!s) return true;
+  if(s.ltOn===false) return false;
+  if(s.ltAtk!==false && d.team && d.team!==_ltAtkSide()) return false;
+  return true;
+}
+var _ltShownTeam='';
+// 守っているチームのバッテリー（チームごとに最後に届いたもの）
+var _btByTeam={};
+function applyBattery(d){
+  if(d.team!=='away' && d.team!=='home') return;
+  _btByTeam[d.team]={p:d.p||null, c:d.c||null, tn:d.tn||''};
+  // いまバッターが出ていて、その相手がこのチームなら、その場で差し替える
+  if(_ltCurTeam && _ltCurTeam!==d.team) _btPaint(d.team, true);
+  _sbtPaint();
+}
+// スコア表のダイヤモンドの右に、いま守っているチームのバッテリーを出す（かんたんスコアのとき）
+var _sbtKey='';
+function _sbtPaint(){
+  var el=g('ov-sbt'); if(!el) return;
+  var s=_ltState;
+  var def = s ? (s.top!==false ? 'home' : 'away') : '';
+  var bt = def ? _btByTeam[def] : null;
+  if(!bt || !bt.p || (s && s.ltOn===false)){ el.classList.remove('show'); _sbtKey=''; return; }
+  var t=_teamLook(def, bt.tn);
+  el.style.setProperty('--sbt-col', t.col);
+  set('sbt-pn', bt.p.name||''); set('sbt-pno', bt.p.num ? '#'+bt.p.num : '');
+  var cw=g('sbt-cw');
+  if(bt.c && bt.c.name){ cw.style.display=''; set('sbt-cn', bt.c.name); set('sbt-cno', bt.c.num ? '#'+bt.c.num : ''); }
+  else cw.style.display='none';
+  var key=def+'|'+JSON.stringify(bt.p)+'|'+JSON.stringify(bt.c);
+  el.classList.add('show');
+  if(key!==_sbtKey){ _sbtKey=key; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+function _btHide(){ var b=g('ov-bt'); if(b) b.classList.remove('on','swap'); }
+// バッターのチーム（batTeam）の相手のバッテリーを出す。swap＝出ている途中の差し替え
+function _btPaint(defTeam, swap){
+  var b=g('ov-bt'); if(!b) return;
+  var bt=_btByTeam[defTeam];
+  if(!bt || !bt.p){ _btHide(); return; }
+  var t=_teamLook(defTeam, bt.tn);
+  b.style.setProperty('--bt-col', t.col);
+  set('bt-tn', t.name);
+  set('bt-pn', bt.p.name||''); set('bt-pno', bt.p.num ? '#'+bt.p.num : '');
+  var cw=g('bt-cw');
+  if(bt.c && bt.c.name){ cw.style.display=''; set('bt-cn', bt.c.name); set('bt-cno', bt.c.num ? '#'+bt.c.num : ''); }
+  else cw.style.display='none';
+  if(swap && b.classList.contains('on')){ b.classList.remove('swap'); void b.offsetWidth; b.classList.add('swap'); }
+  else { b.classList.remove('on','swap'); void b.offsetWidth; b.classList.add('on'); }
 }
 function applyLowerThird(d){
   var el=g('ov-lt'); if(!el) return;
+  if(d.on && !_ltAllowed(d)) return;
+  _ltShownTeam = d.on ? (d.team||'') : '';
   if(_ltTimer){ clearTimeout(_ltTimer); _ltTimer=null; }
-  if(!d.on || !d.p){ _ltOut(el); return; }
+  var prevTeam=_ltCurTeam;
+  if(!d.on || !d.p){ _ltCurTeam=''; _btHide(); _ltOut(el); return; }
+  var defTeam = d.test ? '' : (d.team==='home' ? 'away' : d.team==='away' ? 'home' : '');
+  _ltCurTeam=d.team||'';
+  // 同じチームの選手が出ているときは、枠を残して中身だけ入れ替える
+  if(el.classList.contains('in') && prevTeam===_ltCurTeam){
+    var seq=++_ltSeq;
+    el.classList.remove('swapin'); void el.offsetWidth; el.classList.add('swapout');
+    setTimeout(function(){
+      if(seq!==_ltSeq) return;
+      _ltFill(el, d);
+      if(defTeam) _btPaint(defTeam, true); else _btHide();
+      // swapin は次に入れ替わるか消えるまで付けたままにする（外すと最初の出る動きがやり直されるため）
+      el.classList.remove('swapout'); void el.offsetWidth; el.classList.add('swapin');
+      _ltArm(el, d);
+    }, 200);
+    return;
+  }
+  _btHide();
   _ltOut(el, function(){
+    el.classList.remove('swapin','swapout');
+    _ltFill(el, d);
+    if(defTeam) _btPaint(defTeam, false);
+    void el.offsetWidth;          // アニメーションを最初からやり直す
+    el.classList.add('in');
+    _ltArm(el, d);
+  });
+}
+var _ltCurTeam='';
+function _ltArm(el, d){
+  if(_ltTimer){ clearTimeout(_ltTimer); _ltTimer=null; }
+  var sec=Number(d.sec)||0;
+  if(sec>0) _ltTimer=setTimeout(function(){ _ltCurTeam=''; _btHide(); _ltOut(el); }, sec*1000);
+}
+// 中身を入れる（チーム名・打順・背番号・名前・ロゴ）
+function _ltFill(el, d){
+  {
     var t=_teamLook(d.team, d.tn), p=d.p;
     el.style.setProperty('--lt-col', t.col);
     set('lt-team', t.name);
@@ -1419,11 +1642,7 @@ function applyLowerThird(d){
     // 長い名前は文字を小さくして収める（見えていなくても大きさは測れる）
     var nm=g('lt-nm'); nm.style.fontSize='';
     for(var px=52; px>=30 && nm.scrollWidth>nm.clientWidth+1; px-=2){ nm.style.fontSize=px+'px'; }
-    void el.offsetWidth;          // アニメーションを最初からやり直す
-    el.classList.add('in');
-    var sec=Number(d.sec)||0;
-    if(sec>0) _ltTimer=setTimeout(function(){ _ltOut(el); }, sec*1000);
-  });
+  }
 }
 // 選手名の位置・大きさ・高さ（かんたんスコアの設定。届かないときは、簡易版は右下・通常版は左下）。
 // 通常版は右下に打者の表示があるので、重ならないように左下のまま
@@ -1438,10 +1657,43 @@ function _applyLtLayout(s){
   w.style.setProperty('--lt-size', size);
   w.style.setProperty('--lt-lift', lift+'px');
 }
+// 守備位置の置き場所（球場の絵の中の位置。左上が 0,0、幅772・高さ520）
+var _DF_XY={'1':[386,405],'2':[386,515],'3':[575,330],'4':[490,222],'5':[197,330],'6':[282,222],'7':[150,120],'8':[386,58],'9':[622,120]};
+var _dfTimer=null;
+function applyDefense(d){
+  var el=g('ov-df'); if(!el) return;
+  if(_dfTimer){ clearTimeout(_dfTimer); _dfTimer=null; }
+  if(!d.on || !Array.isArray(d.list)){ el.classList.remove('on'); return; }
+  if(_ltState && _ltState.ltOn===false) return;
+  var lu=g('ov-lu'); if(lu) lu.classList.remove('on');   // スタメン表とは同時に出さない
+  var t=_teamLook(d.team, d.tn);
+  el.style.setProperty('--lt-col', t.col);
+  set('df-tn', t.name);
+  var img=g('df-logo');
+  if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
+  var box=g('df-field');
+  Array.prototype.slice.call(box.querySelectorAll('.df-p')).forEach(function(x){ x.remove(); });
+  d.list.forEach(function(p, i){
+    var xy=_DF_XY[String(p.pos)]; if(!xy) return;
+    var b=document.createElement('div'); b.className='df-p';
+    b.style.left=xy[0]+'px'; b.style.top=xy[1]+'px'; b.style.setProperty('--i', i);
+    [['ps',_POS_S[p.pos]||''],['nm',p.name||''],['no',p.num?'#'+p.num:'']].forEach(function(c){
+      if(!c[1]) return;
+      var sp=document.createElement('span'); sp.className=c[0]; sp.textContent=c[1]; b.appendChild(sp);
+    });
+    box.appendChild(b);
+  });
+  el.classList.remove('on'); void el.offsetWidth;
+  el.classList.add('on');
+  var sec=Number(d.sec)||0;
+  if(sec>0) _dfTimer=setTimeout(function(){ el.classList.remove('on'); }, sec*1000);
+}
 function applyLineup(d){
   var el=g('ov-lu'); if(!el) return;
+  if(d.on && _ltState && _ltState.ltOn===false) return;
   if(_luTimer){ clearTimeout(_luTimer); _luTimer=null; }
   if(!d.on || !Array.isArray(d.list)){ el.classList.remove('on'); return; }
+  var df=g('ov-df'); if(df) df.classList.remove('on');   // 守備位置とは同時に出さない
   var t=_teamLook(d.team, d.tn);
   el.style.setProperty('--lt-col', t.col);
   set('lu-tn', t.name);
@@ -1449,12 +1701,13 @@ function applyLineup(d){
   if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
   var box=g('lu-list'); box.innerHTML='';
   d.list.forEach(function(p){
-    var row=document.createElement('div'); row.className='lu-row';
+    var row=document.createElement('div'); row.className='lu-row'; row.style.setProperty('--i', box.children.length);
     [['lu-o',p.order], ['lu-p',_POS_S[p.pos]||''], ['lu-n',p.name||''], ['lu-no',p.num?'#'+p.num:'']].forEach(function(c){
       var sp=document.createElement('span'); sp.className=c[0]; sp.textContent=c[1]; row.appendChild(sp);
     });
     box.appendChild(row);
   });
+  el.classList.remove('on'); void el.offsetWidth;   // 出し直すたびに、1番から流れ直す
   el.classList.add('on');
   var sec=Number(d.sec)||0;
   if(sec>0) _luTimer=setTimeout(function(){ el.classList.remove('on'); }, sec*1000);
@@ -1912,6 +2165,8 @@ function connectWS(){
           // チーム用アプリ（/team/）からの選手の名前・スタメン
           if(d && d._lt){ applyLowerThird(d); return; }
           if(d && d._lineup){ applyLineup(d); return; }
+          if(d && d._defense){ applyDefense(d); return; }
+          if(d && d._battery){ applyBattery(d); return; }
           // 打歴（ROSTER の記録が正・編集や削除も反映）
           if(d && d._hist){ _histResults = Array.isArray(d.results) ? d.results : []; if(_pendingState) applyState(_pendingState); return; }
           // 全状態（コントローラー）以外は無視。_pcEdit や _req でカウント・走者を消さない

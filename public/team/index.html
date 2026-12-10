@@ -60,8 +60,9 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .who .warn{display:block;font-size:.65em;color:#f5c518;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .airnote{font-size:.72em;color:#9ec5ff;margin:.5em .2em 0;line-height:1.5}
 .who .ym{display:block;font-size:.65em;color:#8b949e;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .show{flex:none;width:3.4em;padding:0;font-size:.85em;font-weight:700;background:#16263f;border-color:#2d4a7a;color:#9ec5ff}
+.row .show{flex:none;width:3.4em;padding:0;font-size:1.3em;font-weight:700;line-height:1;background:#16263f;border-color:#2d4a7a;color:#9ec5ff}
 .row .show.on{background:#f5c518;border-color:#f5c518;color:#111}
+.row .show.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .big{width:100%;font-size:1.05em;font-weight:800;padding:.7em}
 .lineup{background:#16263f;border-color:#2d4a7a;color:#9ec5ff}
 .lineup.on{background:#f5c518;border-color:#f5c518;color:#111}
@@ -113,6 +114,25 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 .choose button{font-size:1.2em;font-weight:800;padding:1em}
 </style>
 </head>
+<style>
+/* 配信画面のプレビュー：上に固定。配信画面の選手名の部分だけを、同じ動きで縮めて映す */
+.pv{position:sticky;top:0;z-index:5;background:#0d1117;padding:var(--gap) 0}
+.pvbox{position:relative;width:100%;aspect-ratio:1100/300;overflow:hidden;border-radius:.5em;
+  border:1px solid #30363d;background:linear-gradient(#2f4f3a,#22382b)}
+.pvbox .pvempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:.7em;color:rgba(255,255,255,.45);pointer-events:none}
+.pvbox iframe{position:absolute;left:0;top:0;width:1100px;height:300px;border:0;
+  transform-origin:0 0;pointer-events:none;background:transparent}
+/* 打順を動かす */
+.row .ord,.row .grip{touch-action:none;cursor:grab}
+.row .grip{flex:none;width:2.6em;padding:0;font-size:1.15em;color:#6e7681}
+.row.dragging{opacity:.85;position:relative;z-index:4;box-shadow:0 .3em 1em rgba(0,0,0,.6);pointer-events:none}
+.row.drop{outline:2px solid #f5c518;outline-offset:2px;border-radius:.5em}
+.benchdrop{margin-top:var(--gap);min-height:var(--tap);display:flex;align-items:center;justify-content:center;
+  border:2px dashed #6e7681;border-radius:.6em;color:#8b949e;font-size:.8em;font-weight:700}
+.benchdrop.drop{border-color:#f5c518;color:#f5c518}
+#pv-tog{width:100%;margin-top:var(--gap);font-size:.75em;font-weight:700;min-height:var(--tap)}
+</style>
 <body>
 
 <div class="bar">
@@ -128,6 +148,11 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 </div>
 
 <div id="main" hidden>
+  <!-- 配信画面のプレビュー（本物の配信画面を小さく映す。動きも同じ）-->
+  <div class="pv" id="pv">
+    <div class="pvbox" id="pvbox" hidden><div class="pvempty">配信に出ている名前がここに映ります</div><iframe id="pvf" title="配信画面のプレビュー" tabindex="-1"></iframe></div>
+    <button id="pv-tog">名前のプレビューを隠す</button>
+  </div>
   <div class="team" id="teambox">
     <img id="logo" alt="" hidden>
     <div><div class="tn" id="tn">-</div><div class="tg" id="tg"></div></div>
@@ -135,13 +160,17 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 
   <div class="airnote" id="airnote"></div>
   <div class="hd">スタメン（打順）</div>
+  <div class="note">打順の数字を上下に動かすと、打順を入れかえられます。9番より下に動かすと控えに戻ります。</div>
   <div class="list" id="starters"></div>
+  <div class="benchdrop" id="benchdrop" data-slot="0" hidden>ここに入れると控えに戻ります</div>
   <div style="height:var(--sep)"></div>
   <button class="big lineup" id="b-lineup">📋 スタメンを画面に出す</button>
+  <div style="height:var(--gap)"></div>
+  <button class="big lineup" id="b-def">🧤 守備位置を画面に出す</button>
 
   <div class="hd">控え</div>
-  <div class="list" id="bench"></div>
-  <div class="note" id="bench-empty">まだ控えの選手はいません</div>
+  <div class="list" id="bench" data-slot="0"></div>
+  <div class="note" id="bench-empty" data-slot="0">まだ控えの選手はいません</div>
 
   <div style="height:var(--sep)"></div>
   <div class="btns">
@@ -161,9 +190,11 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   <div class="hd">使い方</div>
   <div class="note">
     ・打順の数字を押す → その打順に入る選手を選ぶ（入れ替えもこれで）<br>
+    ・打順の数字を押したまま上下に動かす → 打順が変わります。9番より下に動かすと控えに戻ります。控えの ≡ を打順の上に動かすと交代です<br>
     ・守備の欄を押す → 守備位置を選ぶ<br>
     ・名前を押す → 背番号・名前を直す<br>
-    ・「出す」を押す → 配信画面の下に、その選手の名前が出ます（もう一度押すと消えます）
+    ・▶ を押す → 配信画面の下に、その選手の名前が出ます。出ている選手は ■ になり、押すと消えます<br>
+    ・場内アナウンスの名簿として見るだけの使い方もできます（▶ を押さなければ配信には出ません）
   </div>
   <div style="height:var(--sep)"></div>
   <div class="btns">
@@ -220,7 +251,13 @@ var INFO = {aab:'先攻', hnm:'後攻', mySide:null, nameMode:'sei', logo:{away:
 function splitName(t){ return String(t || '').trim().split(/[\s　]+/).filter(Boolean); }
 function seiOnly(){ return INFO.nameMode !== 'full'; }
 function noSpace(p){ return seiOnly() && splitName(p.name).length < 2; }
-function airName(p){ return seiOnly() ? splitName(p.name)[0] || '' : String(p.name || '').trim(); }
+function airName(p){
+  if(!seiOnly()) return String(p.name || '').trim();
+  var nm = splitName(p.name), sei = nm[0] || '';
+  // 同じ苗字の選手がほかにいるときは、名前の1文字目を付けて見分ける（例：大嶋蒼・大嶋辰）
+  var twin = sei && T.players.some(function(o){ return o !== p && splitName(o.name)[0] === sei; });
+  return twin && nm[1] ? sei + nm[1].charAt(0) : sei;
+}
 function airYomi(p){
   if(!seiOnly()) return String(p.yomi || '').trim();
   var y = splitName(p.yomi);
@@ -246,6 +283,7 @@ function paint(){
   g('noid').hidden = !!ID;
   g('main').hidden = !ID;
   if(!ID) return;
+  if(typeof pvFit === 'function') pvFit();
   var tg = g('tg');
   tg.textContent = SIDE ? '今の試合：' + (SIDE === 'home' ? '後攻' : '先攻') : '今の試合には出ていません（選手の登録はできます）';
   tg.className = 'tg' + (SIDE ? ' on' : '');
@@ -260,8 +298,8 @@ function paint(){
   var h = '';
   for(var n = 1; n <= 9; n++){
     var p = atOrder(n);
-    h += '<div class="row">' +
-      '<button class="ord" data-ord="' + n + '">' + n + '</button>';
+    h += '<div class="row" data-slot="' + n + '">' +
+      '<button class="ord" data-ord="' + n + '"' + (p ? ' data-drag="' + p.id + '"' : '') + '>' + n + '</button>';
     if(p){
       h += '<button class="pos' + (p.pos ? '' : ' none') + '" data-pos="' + p.id + '">' + (p.pos ? POS_S[p.pos] : '守備') + '</button>' +
         whoBtn(p) + showBtn(p);
@@ -276,7 +314,8 @@ function paint(){
 
   var bench = T.players.filter(function(p){ return !p.order; }).sort(numSort);
   g('bench').innerHTML = bench.map(function(p){
-    return '<div class="row">' +
+    return '<div class="row" data-slot="0">' +
+      '<button class="grip" data-drag="' + p.id + '" aria-label="動かす">≡</button>' +
       '<button class="pos' + (p.pos ? '' : ' none') + '" data-pos="' + p.id + '">' + (p.pos ? POS_S[p.pos] : '−') + '</button>' +
       whoBtn(p) + showBtn(p) + '</div>';
   }).join('');
@@ -285,6 +324,9 @@ function paint(){
   var lb = g('b-lineup');
   lb.className = 'big lineup' + (LU_ON ? ' on' : '') + (SIDE ? '' : ' off');
   lb.textContent = LU_ON ? '📋 スタメンを消す' : '📋 スタメンを画面に出す';
+  var db = g('b-def');
+  db.className = 'big lineup' + (DF_ON ? ' on' : '') + (SIDE ? '' : ' off');
+  db.textContent = DF_ON ? '🧤 守備位置を消す' : '🧤 守備位置を画面に出す';
   g('b-sec').textContent = SEC ? '表示 ' + SEC + '秒' : '消すまで表示';
 }
 function whoBtn(p){
@@ -295,7 +337,8 @@ function whoBtn(p){
 }
 function showBtn(p){
   var on = LT_ON === p.id;
-  return '<button class="show' + (on ? ' on' : '') + (SIDE ? '' : ' off') + '" data-show="' + p.id + '">' + (on ? '消す' : '出す') + '</button>';
+  var dim = !SIDE || INFO.ltOn === false || (INFO.ltAtk !== false && SIDE !== atkSide());
+  return '<button class="show' + (on ? ' on' : '') + (dim && !on ? ' off' : '') + '" data-show="' + p.id + '">' + (on ? '■' : '▶') + '</button>';
 }
 
 // ── 選ぶ画面（下から出る）──────────────────────────────────────────────
@@ -356,14 +399,27 @@ var POS_TARGET = '';
 function setPos(k){
   var p = byId(POS_TARGET);
   if(!p) return;
-  // 同じ守備位置にスタメンの別の選手がいたら、守備位置を入れ替える
+  var msg = '';
   if(k && p.order){
+    // スタメンどうし：同じ守備位置の選手がいたら、守備位置を入れ替える
     T.players.forEach(function(o){
       if(o !== p && o.order && o.pos === k) o.pos = p.pos || '';
     });
+  } else if(k && !p.order){
+    // 控えの選手に守備位置を付けた → その守備位置のスタメンと交代。
+    // 控えの選手が同じ打順に入り、出ていった選手は控えに戻る
+    var out = null;
+    T.players.forEach(function(o){ if(o !== p && o.order && o.pos === k) out = o; });
+    if(out){
+      p.order = out.order; out.order = 0; out.pos = '';
+      msg = '交代：' + (out.name || '') + ' → ' + (p.name || '') + '（' + p.order + '番）';
+    }
   }
+  // 控えのほかの選手に同じ守備位置が残っていれば外す（同じ守備位置が2人にならないように）
+  if(k) T.players.forEach(function(o){ if(o !== p && !o.order && o.pos === k) o.pos = ''; });
   p.pos = k;
   closeSheet(); changed();
+  if(msg) toast(msg);
 }
 
 function editPlayer(id){
@@ -552,7 +608,7 @@ function scanOk(){
 }
 
 // ── オーバーレイに出す ─────────────────────────────────────────────────
-var SEC = 8;           // 選手の名前を出しておく秒数（0 = 消すまで出す）
+var SEC = 0;           // 選手の名前を出しておく秒数（0 = 消すまで出す。最初は、次の選手を出すか ■ を押すまで出しておく）
 try{ var _s = Number(localStorage.getItem('athlee-team-sec')); if(_s >= 0 && _s <= 60 && localStorage.getItem('athlee-team-sec') !== null) SEC = _s; }catch(e){}
 var LT_ON = '', LT_TIMER = null, LU_ON = false, LU_TIMER = null;
 // 試合に出ていないときは、画面に出さない（ほかの試合の邪魔をしない）
@@ -561,9 +617,17 @@ function notPlaying(){
   toast('今の試合に出ていないので、画面には出せません');
   return true;
 }
+// 今、名前を出せるか（かんたんスコアの「出さない」「攻撃中のチームだけ」に従う）
+function atkSide(){ return INFO.top === false ? 'home' : 'away'; }
+function canAir(){
+  if(INFO.ltOn === false){ toast('今は配信に選手名を出さない設定になっています'); return false; }
+  if(INFO.ltAtk !== false && SIDE && SIDE !== atkSide()){ toast('守備中なので、名前は出せません（攻撃のときに出せます）'); return false; }
+  return true;
+}
 function showPlayer(id){
   if(LT_ON === id){ hidePlayer(); return; }
   if(notPlaying()) return;
+  if(!canAir()) return;
   var p = byId(id);
   if(!p) return;
   if(noSpace(p)){ toast('配信には苗字だけを出します。「' + (p.name || '') + '」の苗字と名前の間にスペースを入れてください（名前を押すと直せます）'); return; }
@@ -585,6 +649,7 @@ function toggleLineup(){
     LU_ON = false; clearTimeout(LU_TIMER); paint(); return;
   }
   if(notPlaying()) return;
+  if(INFO.ltOn === false){ toast('今は配信に選手名を出さない設定になっています'); return; }
   var list = [];
   for(var n = 1; n <= 9; n++){
     var p = atOrder(n);
@@ -594,9 +659,36 @@ function toggleLineup(){
   list.forEach(function(x){ delete x.ns; });
   if(!list.length){ toast('先にスタメン（打順）を入れてください'); return; }
   sendRaw({_lineup:true, team:SIDE, on:true, sec:LU_SEC, tn:teamName(), list:list});
-  LU_ON = true;
+  LU_ON = true; DF_ON = false; clearTimeout(DF_TIMER);
   clearTimeout(LU_TIMER);
   LU_TIMER = setTimeout(function(){ LU_ON = false; paint(); }, LU_SEC * 1000 + 300);
+  paint();
+}
+
+// 守備位置：球場の絵に、守っている選手の名前を並べて出す（15秒。スタメンと同じ）
+// 守備位置が入っている選手を、1（投）〜9（右）ごとに1人ずつ。スタメンの選手を先に見る
+var DF_ON = false, DF_TIMER = null;
+function toggleDefense(){
+  if(DF_ON){
+    sendRaw({_defense:true, team:SIDE, on:false});
+    DF_ON = false; clearTimeout(DF_TIMER); paint(); return;
+  }
+  if(notPlaying()) return;
+  if(INFO.ltOn === false){ toast('今は配信に選手名を出さない設定になっています'); return; }
+  var pl = T.players.slice().sort(function(a, b){ return (a.order ? 0 : 1) - (b.order ? 0 : 1); });
+  var list = [];
+  for(var n = 1; n <= 9; n++){
+    var p = null;
+    for(var i = 0; i < pl.length; i++) if(String(pl[i].pos) === String(n)){ p = pl[i]; break; }
+    if(p) list.push({pos:String(n), num:p.num, name:airName(p), ns:noSpace(p)});
+  }
+  if(list.some(function(x){ return x.ns; })){ toast('苗字と名前の間にスペースがない選手がいます（⚠の選手）。直してから出してください'); return; }
+  list.forEach(function(x){ delete x.ns; });
+  if(!list.length){ toast('先に守備位置を入れてください（守備の欄を押すと選べます）'); return; }
+  if(!sendRaw({_defense:true, team:SIDE, on:true, sec:LU_SEC, tn:teamName(), list:list})) return;
+  DF_ON = true; LU_ON = false; clearTimeout(LU_TIMER);
+  clearTimeout(DF_TIMER);
+  DF_TIMER = setTimeout(function(){ DF_ON = false; paint(); }, LU_SEC * 1000 + 300);
   paint();
 }
 
@@ -609,6 +701,23 @@ function sendRaw(o){
 function send(){
   if(!ID || !ws || ws.readyState !== 1) return;
   try{ ws.send(JSON.stringify({_teamapp:true, id:ID, at:T.at, players:T.players})); }catch(e){}
+  sendBattery();
+}
+// 投手・捕手（守備位置 1・2）を、配信画面に黙って知らせておく。
+// 相手チームのバッターの名前が出たとき、「VS」で一緒に出る（こちらで押す操作はいらない）
+var BT_LAST = '';
+function sendBattery(force){
+  if(!SIDE || !ws || ws.readyState !== 1) return;
+  var pick = function(pos){
+    var best = null;
+    T.players.forEach(function(p){ if(String(p.pos) === pos && (!best || (p.order && !best.order))) best = p; });
+    return best && !noSpace(best) ? {name:airName(best), num:best.num || ''} : null;
+  };
+  var msg = {_battery:true, team:SIDE, tn:teamName(), p:pick('1'), c:pick('2')};
+  var key = JSON.stringify(msg);
+  if(!force && key === BT_LAST) return;
+  BT_LAST = key;
+  try{ ws.send(key); }catch(e){}
 }
 function connect(){
   var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?team=1&id=' + ID;
@@ -618,6 +727,7 @@ function connect(){
     g('wsmsg').textContent = 'つながっています';
     // この端末の登録を送る（サーバーがもっと新しいものを持っていれば、そちらが返ってくる）
     if(T.at) send();
+    BT_LAST = '';
     try{
       if(ID) ws.send(JSON.stringify({_req:'teamapp', id:ID}));
       ws.send(JSON.stringify({_req:'teams'}));
@@ -639,6 +749,12 @@ function connect(){
       INFO.aab = d.aab || '先攻'; INFO.hnm = d.hnm || '後攻';
       INFO.mySide = typeof d.mySide === 'string' ? d.mySide : null;
       INFO.nameMode = d.nameMode === 'full' ? 'full' : 'sei';
+      // 攻守が入れ替わった・「出さない」になったら、出していた名前は消えている
+      var half = d.inn + '-' + (d.top !== false);
+      if(LT_ON && (d.ltOn === false || (INFO.half && INFO.half !== half && d.ltAtk !== false))){ LT_ON = ''; clearTimeout(LT_TIMER); }
+      if(d.ltOn === false){ LU_ON = false; clearTimeout(LU_TIMER); DF_ON = false; clearTimeout(DF_TIMER); }
+      sendBattery();
+      INFO.half = half; INFO.top = d.top !== false; INFO.ltOn = d.ltOn !== false; INFO.ltAtk = d.ltAtk !== false;
       var side = findSide();
       if(side !== SIDE){
         // 試合から外れたら、出しているものは消しておく
@@ -659,6 +775,8 @@ function connect(){
       paint();
       return;
     }
+    // かんたんスコアから「いま出ている名前を消す」が来たら、こちらの「消す」も戻す
+    if(d._lt && d.op && !d.on){ LT_ON = ''; clearTimeout(LT_TIMER); paint(); return; }
     if(d._teamcfg){ INFO.logo = {away:d.away || '', home:d.home || ''}; paint(); return; }
     // 同じチームの別の端末で直したもの（新しいときだけ取り込む）
     if(d._teamapp && d.id === ID && Array.isArray(d.players) && (Number(d.at) || 0) > T.at){
@@ -678,6 +796,8 @@ function toast(msg){
 document.addEventListener('click', function(ev){
   var b = ev.target.closest ? ev.target.closest('button') : null;
   if(!b) return;
+  if(DRAG_DONE){ DRAG_DONE = false; return; }   // 動かしたあとの「押した」は無視する
+  if(b.classList.contains('grip')){ toast('上下に動かすと、打順に入れられます'); return; }
   var a;
   if((a = b.getAttribute('data-ord')) !== null) return pickOrder(Number(a));
   if((a = b.getAttribute('data-pickord')) !== null) return setOrder(a);
@@ -696,6 +816,7 @@ g('b-bulk').onclick = bulk;
 g('b-scan').onclick = function(){ g('scan-file').value = ''; g('scan-file').click(); };
 g('scan-file').onchange = function(){ scanFile(this.files && this.files[0]); };
 g('b-lineup').onclick = toggleLineup;
+g('b-def').onclick = toggleDefense;
 g('b-clear').onclick = function(){
   if(!confirm('登録した選手を全部消します。よろしいですか？')) return;
   T.players = [];
@@ -729,6 +850,105 @@ if(ID){
   }
 }
 paint();
+// ── 打順を動かす（打順の数字・控えの ≡ を押したまま上下に動かす）──
+// スタメンどうし：その打順に入り、あいだの選手は1つずつずれる
+// 控え → スタメン：その打順の選手と交代（出ていった選手は控えへ。守備位置は引きつぐ）
+// スタメン → 9番より下（控え）：控えに戻る（その打順は空く）
+var DRAG = null, DRAG_DONE = false;
+function moveTo(id, slot){
+  var p = byId(id); if(!p) return;
+  var from = p.order || 0;
+  if(!slot){ if(!from) return; p.order = 0; changed(); return; }
+  if(from === slot) return;
+  if(!from){
+    var cur = atOrder(slot);
+    if(cur){ cur.order = 0; if(cur.pos && !p.pos){ p.pos = cur.pos; cur.pos = ''; } }
+    p.order = slot;
+  } else {
+    var arr = [];
+    for(var n = 1; n <= 9; n++) arr.push(atOrder(n));
+    arr.splice(from - 1, 1);
+    arr.splice(slot - 1, 0, p);
+    arr.forEach(function(o, i){ if(o) o.order = i + 1; });
+  }
+  changed();
+}
+function dragTarget(x, y){
+  var el = document.elementFromPoint(x, y);
+  return el && el.closest ? el.closest('[data-slot]') : null;
+}
+document.addEventListener('pointerdown', function(ev){
+  var h = ev.target.closest ? ev.target.closest('[data-drag]') : null;
+  if(!h) return;
+  DRAG = {id:h.getAttribute('data-drag'), row:h.closest('.row'), y0:ev.clientY, on:false, tgt:null, pid:ev.pointerId};
+});
+document.addEventListener('pointermove', function(ev){
+  if(!DRAG || ev.pointerId !== DRAG.pid) return;
+  var dy = ev.clientY - DRAG.y0;
+  if(!DRAG.on){
+    if(Math.abs(dy) < 10) return;
+    DRAG.on = true;
+    DRAG.row.classList.add('dragging');
+    var p = byId(DRAG.id);
+    g('benchdrop').hidden = !(p && p.order);
+  }
+  ev.preventDefault();
+  DRAG.row.style.transform = 'translateY(' + dy + 'px)';
+  // 画面の上・下の端に近づいたら、ゆっくり送る
+  var vh = window.innerHeight;
+  if(ev.clientY > vh - 60) window.scrollBy(0, 12);
+  else if(ev.clientY < g('pv').getBoundingClientRect().bottom + 40) window.scrollBy(0, -12);
+  var t = dragTarget(ev.clientX, ev.clientY);
+  if(t !== DRAG.tgt){
+    if(DRAG.tgt) DRAG.tgt.classList.remove('drop');
+    DRAG.tgt = t;
+    if(t && t !== DRAG.row) t.classList.add('drop');
+  }
+}, {passive:false});
+function dragEnd(ev, cancel){
+  if(!DRAG || (ev && ev.pointerId !== DRAG.pid)) return;
+  var d = DRAG; DRAG = null;
+  if(!d.on) return;
+  DRAG_DONE = true;
+  setTimeout(function(){ DRAG_DONE = false; }, 400);
+  d.row.classList.remove('dragging'); d.row.style.transform = '';
+  if(d.tgt) d.tgt.classList.remove('drop');
+  g('benchdrop').hidden = true;
+  if(cancel || !d.tgt || d.tgt === d.row) return;
+  moveTo(d.id, Number(d.tgt.getAttribute('data-slot')) || 0);
+}
+document.addEventListener('pointerup', function(ev){ dragEnd(ev, false); });
+document.addEventListener('pointercancel', function(ev){ dragEnd(ev, true); });
+
+// ── 配信画面のプレビュー ──
+// 本物の配信画面の選手名の部分だけ（/overlay.html?lt=1）を縮めて映すので、動きは配信と同じ。
+// 電池と通信を使うので、隠したときは止める。隠したかどうかは端末に覚えておく
+var PV_ON = true;
+try{ PV_ON = localStorage.getItem('athlee-team-pv') !== '0'; }catch(e){}
+function pvFit(){
+  var box = g('pvbox'), f = g('pvf');
+  if(box.hidden) return;
+  f.style.transform = 'scale(' + (box.clientWidth / 1100) + ')';
+}
+function pvPaint(){
+  var box = g('pvbox'), f = g('pvf');
+  box.hidden = !PV_ON;
+  g('pv-tog').textContent = PV_ON ? '名前のプレビューを隠す' : '名前のプレビューを見る';
+  if(PV_ON){
+    if(!f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/overlay.html?simple=1&lt=1';
+    pvFit();
+  } else if(f.getAttribute('src')){
+    f.removeAttribute('src'); f.src = 'about:blank';
+  }
+}
+g('pv-tog').onclick = function(){
+  PV_ON = !PV_ON;
+  try{ localStorage.setItem('athlee-team-pv', PV_ON ? '1' : '0'); }catch(e){}
+  pvPaint();
+};
+window.addEventListener('resize', pvFit);
+pvPaint();
+
 connect();
 </script>
 </body>
