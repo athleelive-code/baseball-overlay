@@ -586,7 +586,15 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 // ?simple=1 … スコア・BSO・ダイヤモンドだけの簡易版。中継も同期も通常版と同じ
 if(/[?&]simple=1/.test(location.search)) document.body.classList.add('simple');
 // ?lt=1 … 選手名だけを出す（チーム用アプリのプレビュー用）。まん中に置き、出入りの動きは配信と同じ
-if(/[?&]lt=1/.test(location.search)) document.body.classList.add('ltonly');
+if(/[?&]lt=1/.test(location.search)){
+  document.body.classList.add('ltonly');
+  // チーム用アプリからの「プレビューだけ」（試合に入っていないとき）。配信には何も送らない
+  window.addEventListener('message', function(e){
+    if(e.origin !== location.origin || !e.data || !e.data._ltLocal) return;
+    var m = e.data.msg || {}; m.test = true; m.local = true;
+    applyLowerThird(m);
+  });
+}
 </script>
 
 <!-- 左上：スコア（幅half）＋BSO＋ダイヤモンド -->
@@ -1011,6 +1019,7 @@ function applyState(s){
   })();
   _ltState=s;   // 選手の名前・スタメンを出すときのチーム名・色に使う
   _sbtPaint();
+  _ordPaint(s);
   _applyLtLayout(s);
   applyCooling(s.cooling);
   applyTicker(s.ticker && s.ticker.on);
@@ -1553,6 +1562,18 @@ function applyBattery(d){
   if(_ltCurTeam && _ltCurTeam!==d.team) _btPaint(d.team, true);
   _sbtPaint();
 }
+// 名前のないチームは打順だけ出す（かんたんスコアの設定）。打席が変わるたびに出し直す
+var _ordKey='';
+function _ordPaint(s){
+  var side = s.top!==false ? 'away' : 'home';
+  var on = s.oo && s.oo[side] && s.ltOn!==false && s.bo;
+  if(!on){ _ordKey=''; return; }
+  var n = Number(s.bo[side])||1;
+  var key = side+'|'+s.inn+'|'+n;
+  if(key===_ordKey) return;
+  _ordKey = key;
+  applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:(side==='away'?s.aab:s.hnm)||'', p:{order:n, ordOnly:true}});
+}
 // スコア表のダイヤモンドの右に、いま守っているチームのバッテリーを出す（かんたんスコアのとき）
 var _sbtKey='';
 function _sbtPaint(){
@@ -1560,12 +1581,23 @@ function _sbtPaint(){
   var s=_ltState;
   var def = s ? (s.top!==false ? 'home' : 'away') : '';
   var bt = def ? _btByTeam[def] : null;
+  // かんたんスコアで手入力したバッテリー（選手を登録していないチーム）があれば、そちらを出す
+  var m = s && s.obt && s.obt[def];
+  if(m && (m.pn || m.pm)){
+    bt = {p:{name:m.pm||'', num:m.pn||''}, c:(m.cn||m.cm) ? {name:m.cm||'', num:m.cn||''} : null, tn:''};
+  }
   if(!bt || !bt.p || (s && s.ltOn===false)){ el.classList.remove('show'); _sbtKey=''; return; }
   var t=_teamLook(def, bt.tn);
   el.style.setProperty('--sbt-col', t.col);
-  set('sbt-pn', bt.p.name||''); set('sbt-pno', bt.p.num ? '#'+bt.p.num : '');
+  // 名前がないときは、背番号を名前の大きさで出す
+  if(bt.p.name){ set('sbt-pn', bt.p.name); set('sbt-pno', bt.p.num ? '#'+bt.p.num : ''); }
+  else { set('sbt-pn', bt.p.num ? '#'+bt.p.num : ''); set('sbt-pno', ''); }
   var cw=g('sbt-cw');
-  if(bt.c && bt.c.name){ cw.style.display=''; set('sbt-cn', bt.c.name); set('sbt-cno', bt.c.num ? '#'+bt.c.num : ''); }
+  if(bt.c && (bt.c.name || bt.c.num)){
+    cw.style.display='';
+    if(bt.c.name){ set('sbt-cn', bt.c.name); set('sbt-cno', bt.c.num ? '#'+bt.c.num : ''); }
+    else { set('sbt-cn', '#'+bt.c.num); set('sbt-cno', ''); }
+  }
   else cw.style.display='none';
   var key=def+'|'+JSON.stringify(bt.p)+'|'+JSON.stringify(bt.c);
   el.classList.add('show');
@@ -1629,7 +1661,7 @@ function _ltArm(el, d){
 // 中身を入れる（チーム名・打順・背番号・名前・ロゴ）
 function _ltFill(el, d){
   {
-    var t=_teamLook(d.team, d.tn), p=d.p;
+    var t = d.local ? {name:d.tn||'', col:'#c8102e', logo:d.logo||''} : _teamLook(d.team, d.tn), p=d.p;
     el.style.setProperty('--lt-col', t.col);
     set('lt-team', t.name);
     var role=[]; if(p.order) role.push(p.order+'番'); if(p.pos && _POS_L[p.pos]) role.push(_POS_L[p.pos]);
@@ -1637,8 +1669,12 @@ function _ltFill(el, d){
     set('lt-num', p.num ? '#'+p.num : '');
     set('lt-ym', p.yomi||'');
     set('lt-nm', p.name||'');
+    // 打順だけ（名前のないチーム）：大きい文字で「3番」、上の段は「バッター」
+    if(p.ordOnly){ set('lt-role', 'バッター'); set('lt-nm', p.order+'番'); }
     var img=g('lt-logo');
     if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
+    // ロゴがあるときはロゴだけ。ないときはチーム名の札を出す
+    g('lt-team').style.display = t.logo ? 'none' : '';
     // 長い名前は文字を小さくして収める（見えていなくても大きさは測れる）
     var nm=g('lt-nm'); nm.style.fontSize='';
     for(var px=52; px>=30 && nm.scrollWidth>nm.clientWidth+1; px-=2){ nm.style.fontSize=px+'px'; }

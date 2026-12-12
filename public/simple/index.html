@@ -161,6 +161,17 @@ button:active{background:#30363d}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:max(var(--gap),.35em)}
 .acts button{font-size:1.05em;font-weight:700;padding:.8em .3em}
 #a-next{background:#1f3b26;border-color:#2ea043}
+.oorow{display:flex;align-items:center;gap:var(--gap);margin-top:var(--gap)}
+.oorow .oot{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.oorow button{min-height:var(--tap);min-width:var(--tap)}
+.oorow button.on{background:#1f3b26;border-color:#2ea043;color:#fff}
+.btin{display:grid;grid-template-columns:auto 1fr;gap:var(--gap);align-items:center;margin-top:var(--gap);
+  padding:var(--gap);border:1px solid #30363d;border-radius:.5em}
+.btin .oot{grid-column:1/3;font-weight:700}
+.btin label{white-space:nowrap;font-weight:700}
+.btin input{min-height:var(--tap);min-width:0;width:100%;font-size:1em;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:.4em;padding:0 .5em}
+.btin label input{width:3.5em;margin-left:.2em}
+.oorow .oob{min-width:3em;text-align:center;font-weight:900;font-variant-numeric:tabular-nums}
 #a-reset{color:#f85149}
 
 /* 試合終了 */
@@ -379,6 +390,24 @@ button:active{background:#30363d}
     <div class="note">「攻撃中のチームだけ」のときは、守っているチームのアプリからは名前が出せません。攻守が入れ替わると、出ていた名前は自動で消えます。</div>
     <button id="lt-hide">いま出ている名前を消す</button>
 
+    <div class="sh">名前のないチームは打順だけ出す</div>
+    <div class="note">選手を登録していないチームは、打席が変わるたびに「3番」のように打順だけを配信に出せます。打順は、次の打者・三振・アウト・四球で自動で進みます。ずれたら −／＋ で直してください。</div>
+    <div class="oorow"><span class="oot" id="oo-tn-away">先攻</span>
+      <button id="oo-away">出さない</button>
+      <button data-bo="away" data-d="-1" aria-label="打順を1つ戻す">−</button><span class="oob" id="bo-away">1番</span><button data-bo="away" data-d="1" aria-label="打順を1つ進める">＋</button></div>
+    <div class="oorow"><span class="oot" id="oo-tn-home">後攻</span>
+      <button id="oo-home">出さない</button>
+      <button data-bo="home" data-d="-1" aria-label="打順を1つ戻す">−</button><span class="oob" id="bo-home">1番</span><button data-bo="home" data-d="1" aria-label="打順を1つ進める">＋</button></div>
+
+    <div class="sh">登録していないチームのバッテリー</div>
+    <div class="note">選手を登録していないチームが守っているあいだ、ここに入れた投手・捕手をスコア表に出します。背番号だけでも、名前だけでもかまいません。投手が交代したら書き換えてください。</div>
+    <div class="btin"><span class="oot" id="obt-tn-away">先攻</span>
+      <label>投 #<input id="obt-away-pn" inputmode="numeric" maxlength="3"></label><input id="obt-away-pm" placeholder="名前（なくてよい）" maxlength="10">
+      <label>捕 #<input id="obt-away-cn" inputmode="numeric" maxlength="3"></label><input id="obt-away-cm" placeholder="名前（なくてよい）" maxlength="10"></div>
+    <div class="btin"><span class="oot" id="obt-tn-home">後攻</span>
+      <label>投 #<input id="obt-home-pn" inputmode="numeric" maxlength="3"></label><input id="obt-home-pm" placeholder="名前（なくてよい）" maxlength="10">
+      <label>捕 #<input id="obt-home-cn" inputmode="numeric" maxlength="3"></label><input id="obt-home-cm" placeholder="名前（なくてよい）" maxlength="10"></div>
+
     <div class="sh">チームのロゴ</div>
     <div class="note">下の「大会の参加チーム」の「ロゴ」で、チームごとに1回登録すれば、スコア・選手名・スタメン表・チームのアプリのすべてに出ます。</div>
     <div class="nmode">
@@ -440,6 +469,11 @@ function newGame(keep){
     logoOn:!(keep && keep.logoOn === false),   // チームのロゴを配信に出すか
     ltOn:!(keep && keep.ltOn === false), ltAtk:!(keep && keep.ltAtk === false),   // 選手名を出すか・攻撃中のチームだけにするか
     ltPos:(keep && keep.ltPos) || 'br', ltSize:(keep && keep.ltSize) || 1, ltLift:(keep && keep.ltLift) || 0,   // 配信に出す選手名：'sei'＝苗字だけ / 'full'＝フルネーム   // この試合の先攻・後攻（大会の参加チームの印）
+    // 打順（先攻・後攻それぞれ、いま打席に入る打順）と、名前のないチームは打順だけを配信に出すか
+    bo:{away:1, home:1},
+    oo:{away:!!(keep && keep.oo && keep.oo.away), home:!!(keep && keep.oo && keep.oo.home)},
+    // 選手を登録していないチームのバッテリー（守っているときにスコア表へ出す）。背番号・名前とも空でよい
+    obt:(keep && keep.obt) || {away:{pn:'',pm:'',cn:'',cm:''}, home:{pn:'',pm:'',cn:'',cm:''}},
     gameId: Date.now()
   };
 }
@@ -593,12 +627,25 @@ function openCell(){
   if(typeof arr[i] !== 'number') arr[i] = 0;
 }
 
+// ── 打順 ─────────────────────────────────────────────────────────────
+// 打席が終わったら、攻撃中のチームの打順を1つ進める（9番の次は1番）。
+// 進むとき：次の打者・三振・アウト・四球。走者のアウト（塁の長押し）では進まない
+function boFix(){
+  if(!S.bo) S.bo = {away:1, home:1};
+  if(!S.oo) S.oo = {away:false, home:false};
+}
+function nextBat(){
+  boFix();
+  var k = S.top ? 'away' : 'home';
+  S.bo[k] = (S.bo[k] || 1) % 9 + 1;
+}
+
 // ── カウント ───────────────────────────────────────────────────────────
 function addB(){
   if(ended()) return;
   push();
   S.b++;
-  if(S.b >= 4){ walk(); S.b = 0; S.s = 0; }
+  if(S.b >= 4){ walk(); nextBat(); S.b = 0; S.s = 0; }
   commit();
 }
 // 四球：走者を押し出す（満塁なら1点）
@@ -620,12 +667,13 @@ function addS(){
   if(ended()) return;
   push();
   S.s++;
-  if(S.s >= 3){ S.s = 0; S.b = 0; S.o++; if(S.o >= 3) half(); }
+  if(S.s >= 3){ nextBat(); S.s = 0; S.b = 0; S.o++; if(S.o >= 3) half(); }
   commit();
 }
 function addO(){
   if(ended()) return;
   push();
+  nextBat();
   S.o++; S.b = 0; S.s = 0;
   if(S.o >= 3) half();
   commit();
@@ -799,6 +847,7 @@ function broadcast(){
       aab:S.aab, hnm:S.hnm, aid:S.aid || '', hid:S.hid || '', nameMode:S.nameMode === 'full' ? 'full' : 'sei',
       ltPos:S.ltPos || 'br', ltSize:Number(S.ltSize) || 1, ltLift:Number(S.ltLift) || 0,
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
+      bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null,
       asc:S.asc.slice(), hsc:S.hsc.slice(),
       gameId:S.gameId,
       // 簡易版で使わないものは、はっきり切っておく
@@ -1084,7 +1133,7 @@ tap(g('b-full'), function(){
   location.href = '/ctrl/';
 });
 
-tap(g('a-next'),   function(){ if(ended()) return; push(); S.b = 0; S.s = 0; commit(); });
+tap(g('a-next'),   function(){ if(ended()) return; push(); nextBat(); S.b = 0; S.s = 0; commit(); });
 tap(g('a-change'), function(){ if(ended()) return; push(); half(); commit(); });
 tap(g('ge-undo'),  unEnd);
 tap(g('tie-extra'), tieExtra);
@@ -1095,7 +1144,7 @@ tap(g('a-reset'),  function(){
   push();
   EDIT = null;
   S = newGame({maxInn:S.maxInn, aab:S.aab, hnm:S.hnm, aid:S.aid, hid:S.hid, nameMode:S.nameMode,
-    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn});
+    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn, oo:S.oo, obt:S.obt});
   commit();
   toast('リセットしました');
 });
@@ -1169,6 +1218,19 @@ function paintShare(){
   g('lton-0').className = S.ltOn === false ? 'on' : '';
   g('ltatk-1').className = S.ltAtk !== false ? 'on' : '';
   g('ltatk-0').className = S.ltAtk === false ? 'on' : '';
+  boFix();
+  ['away','home'].forEach(function(k){
+    g('oo-tn-' + k).textContent = (k === 'away' ? S.aab : S.hnm) || (k === 'away' ? '先攻' : '後攻');
+    var b = g('oo-' + k);
+    b.textContent = S.oo[k] ? '打順を出す' : '出さない';
+    b.className = S.oo[k] ? 'on' : '';
+    g('bo-' + k).textContent = (S.bo[k] || 1) + '番';
+    g('obt-tn-' + k).textContent = (k === 'away' ? S.aab : S.hnm) || (k === 'away' ? '先攻' : '後攻');
+    ['pn','pm','cn','cm'].forEach(function(f){
+      var el = g('obt-' + k + '-' + f);
+      if(document.activeElement !== el) el.value = (S.obt && S.obt[k] && S.obt[k][f]) || '';
+    });
+  });
   Array.prototype.forEach.call(document.querySelectorAll('[data-lt]'), function(b){
     var k = b.getAttribute('data-lt'), v = b.getAttribute('data-v');
     var cur = k === 'ltPos' ? (S.ltPos || 'br') : String(Number(S[k]) || (k === 'ltSize' ? 1 : 0));
@@ -1307,6 +1369,34 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-ltatk]'), function
     S.ltAtk = b.getAttribute('data-ltatk') === '1';
     commit(); paintShare();
     toast(S.ltAtk ? '攻撃中のチームだけ名前を出せます' : '両チームとも名前を出せます');
+  });
+});
+// 名前のないチームは打順だけ出す：チームごとの切りかえと、打順の手直し
+['away','home'].forEach(function(k){
+  tap(g('oo-' + k), function(){
+    boFix(); push();
+    S.oo[k] = !S.oo[k];
+    commit(); paintShare();
+    toast(S.oo[k] ? '打順だけを配信に出します' : '打順は出しません');
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-bo]'), function(b){
+  tap(b, function(){
+    boFix(); push();
+    var k = b.getAttribute('data-bo'), d = Number(b.getAttribute('data-d'));
+    S.bo[k] = ((S.bo[k] || 1) - 1 + d + 9) % 9 + 1;
+    commit(); paintShare();
+  });
+});
+// 登録していないチームのバッテリー：入れたらすぐ配信へ
+['away','home'].forEach(function(k){
+  ['pn','pm','cn','cm'].forEach(function(f){
+    g('obt-' + k + '-' + f).addEventListener('input', function(){
+      if(!S.obt) S.obt = {away:{}, home:{}};
+      if(!S.obt[k]) S.obt[k] = {};
+      S.obt[k][f] = this.value.trim();
+      save(); broadcast();
+    });
   });
 });
 // いま出ている選手名を、こちらから消す（チームの人が消し忘れたとき）

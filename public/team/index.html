@@ -337,7 +337,8 @@ function whoBtn(p){
 }
 function showBtn(p){
   var on = LT_ON === p.id;
-  var dim = !SIDE || INFO.ltOn === false || (INFO.ltAtk !== false && SIDE !== atkSide());
+  // 試合に入っていないときも押せる（プレビューにだけ出る）
+  var dim = SIDE && (INFO.ltOn === false || (INFO.ltAtk !== false && SIDE !== atkSide()));
   return '<button class="show' + (on ? ' on' : '') + (dim && !on ? ' off' : '') + '" data-show="' + p.id + '">' + (on ? '■' : '▶') + '</button>';
 }
 
@@ -624,13 +625,31 @@ function canAir(){
   if(INFO.ltAtk !== false && SIDE && SIDE !== atkSide()){ toast('守備中なので、名前は出せません（攻撃のときに出せます）'); return false; }
   return true;
 }
+// 試合に入っていないときは、配信には出さず、このアプリのプレビューにだけ出す（練習や確認用）
+var PV_LOCAL = false;
+function pvLocal(msg){
+  var f = g('pvf');
+  try{ f.contentWindow.postMessage({_ltLocal:true, msg:msg}, location.origin); }catch(e){}
+}
 function showPlayer(id){
   if(LT_ON === id){ hidePlayer(); return; }
-  if(notPlaying()) return;
-  if(!canAir()) return;
   var p = byId(id);
   if(!p) return;
   if(noSpace(p)){ toast('配信には苗字だけを出します。「' + (p.name || '') + '」の苗字と名前の間にスペースを入れてください（名前を押すと直せます）'); return; }
+  if(!SIDE){
+    if(!PV_ON){ PV_ON = true; try{ localStorage.setItem('athlee-team-pv', '1'); }catch(e){} pvPaint(); }
+    pvLocal({_lt:true, on:true, sec:SEC, tn:teamName(), logo:'',
+      p:{num:p.num, name:airName(p), yomi:airYomi(p), pos:p.pos, order:p.order || 0}});
+    if(!PV_LOCAL) toast('試合に入っていないので、プレビューにだけ出します（配信には出ません）');
+    PV_LOCAL = true;
+    LT_ON = id;
+    clearTimeout(LT_TIMER);
+    if(SEC > 0) LT_TIMER = setTimeout(function(){ LT_ON = ''; paint(); }, SEC * 1000 + 300);
+    paint();
+    return;
+  }
+  PV_LOCAL = false;
+  if(!canAir()) return;
   sendRaw({_lt:true, team:SIDE, on:true, sec:SEC, tn:teamName(),
     p:{num:p.num, name:airName(p), yomi:airYomi(p), pos:p.pos, order:p.order || 0}});
   LT_ON = id;
@@ -639,6 +658,7 @@ function showPlayer(id){
   paint();
 }
 function hidePlayer(){
+  if(!SIDE){ pvLocal({_lt:true, on:false}); LT_ON = ''; clearTimeout(LT_TIMER); paint(); return; }
   sendRaw({_lt:true, team:SIDE, on:false});
   LT_ON = ''; clearTimeout(LT_TIMER); paint();
 }
