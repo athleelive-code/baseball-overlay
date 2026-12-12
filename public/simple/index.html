@@ -390,8 +390,8 @@ button:active{background:#30363d}
     <div class="note">「攻撃中のチームだけ」のときは、守っているチームのアプリからは名前が出せません。攻守が入れ替わると、出ていた名前は自動で消えます。</div>
     <button id="lt-hide">いま出ている名前を消す</button>
 
-    <div class="sh">名前のないチームは打順だけ出す</div>
-    <div class="note">選手を登録していないチームは、打席が変わるたびに「3番」のように打順だけを配信に出せます。打順は、次の打者・三振・アウト・四球で自動で進みます。ずれたら −／＋ で直してください。</div>
+    <div class="sh">打席が変わったら自動で出す</div>
+    <div class="note">ボタンを押すたびに「出さない → 打順だけ → 名前を自動」と切りかわります。「打順だけ」は「3番」のように打順だけ、「名前を自動」はチーム用アプリに登録した、その打順の選手の名前を出します（登録がない打順は打順だけ）。打順は、次の打者・三振・アウト・四球で進み、「1つ戻す」で戻ります。ずれたら −／＋ で直してください。</div>
     <div class="oorow"><span class="oot" id="oo-tn-away">先攻</span>
       <button id="oo-away">出さない</button>
       <button data-bo="away" data-d="-1" aria-label="打順を1つ戻す">−</button><span class="oob" id="bo-away">1番</span><button data-bo="away" data-d="1" aria-label="打順を1つ進める">＋</button></div>
@@ -472,6 +472,8 @@ function newGame(keep){
     // 打順（先攻・後攻それぞれ、いま打席に入る打順）と、名前のないチームは打順だけを配信に出すか
     bo:{away:1, home:1},
     oo:{away:!!(keep && keep.oo && keep.oo.away), home:!!(keep && keep.oo && keep.oo.home)},
+    // 選手を登録してあるチームは、打順に合わせて名前を自動で出すか
+    an:{away:!!(keep && keep.an && keep.an.away), home:!!(keep && keep.an && keep.an.home)},
     // 選手を登録していないチームのバッテリー（守っているときにスコア表へ出す）。背番号・名前とも空でよい
     obt:(keep && keep.obt) || {away:{pn:'',pm:'',cn:'',cm:''}, home:{pn:'',pm:'',cn:'',cm:''}},
     gameId: Date.now()
@@ -633,6 +635,33 @@ function openCell(){
 function boFix(){
   if(!S.bo) S.bo = {away:1, home:1};
   if(!S.oo) S.oo = {away:false, home:false};
+  if(!S.an) S.an = {away:false, home:false};
+}
+// ── 登録してある選手（この試合のチームの分。サーバーからもらう）──
+var ROSTER = {};
+function rosterReq(){
+  var ids = [S.aid, S.hid].filter(Boolean);
+  if(!ids.length || !ws || ws.readyState !== 1) return;
+  try{ ws.send(JSON.stringify({_req:'roster', ids:ids})); }catch(e){}
+}
+function splitNm(t){ return String(t || '').trim().split(/[\s　]+/).filter(Boolean); }
+// いま打順の選手（名前を自動で出すチームだけ）。チーム用アプリと同じ出し方（苗字だけ・同じ苗字は1文字足す）
+function batAt(k){
+  if(!S.an || !S.an[k]) return null;
+  var id = k === 'away' ? S.aid : S.hid, list = id && ROSTER[id];
+  if(!list) return null;
+  var n = (S.bo && S.bo[k]) || 1, p = null;
+  list.forEach(function(o){ if(Number(o.order) === n) p = o; });
+  if(!p) return null;
+  var full = S.nameMode === 'full', nm = splitNm(p.name), y = splitNm(p.yomi), name, yomi;
+  if(full){ name = String(p.name || '').trim(); yomi = String(p.yomi || '').trim(); }
+  else {
+    if(nm.length < 2) return null;
+    var twin = list.some(function(o){ return o !== p && splitNm(o.name)[0] === nm[0]; });
+    name = twin ? nm[0] + nm[1].charAt(0) : nm[0];
+    yomi = y.length >= 2 ? y[0] : '';
+  }
+  return {num:p.num || '', name:name, yomi:yomi, pos:p.pos || '', order:n};
 }
 function nextBat(){
   boFix();
@@ -848,6 +877,7 @@ function broadcast(){
       ltPos:S.ltPos || 'br', ltSize:Number(S.ltSize) || 1, ltLift:Number(S.ltLift) || 0,
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
       bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null,
+      an:S.an || {away:false, home:false}, bat:{away:batAt('away'), home:batAt('home')},
       asc:S.asc.slice(), hsc:S.hsc.slice(),
       gameId:S.gameId, at:S.at || 0,
       // 簡易版で使わないものは、はっきり切っておく
@@ -873,6 +903,7 @@ function adoptState(d){
   if('ltAtk' in d) S.ltAtk = d.ltAtk !== false;
   if(d.bo) S.bo = {away:d.bo.away || 1, home:d.bo.home || 1};
   if(d.oo) S.oo = {away:!!d.oo.away, home:!!d.oo.home};
+  if(d.an) S.an = {away:!!d.an.away, home:!!d.an.home};
   if(d.obt) S.obt = d.obt;
   if(d.gameEnd) S.ge = {on:!!d.gameEnd.on, reason:d.gameEnd.reason || ''};
   if(d.xOn) S.xOn = Object.assign({}, d.xOn);
@@ -890,6 +921,7 @@ function connect(){
     // 大会の参加チーム（サーバーが起き直して忘れていても、ここから戻す）
     if(REG.at) regSend();
     sendTeamCfg();
+    rosterReq();
     try{ ws.send(JSON.stringify({_req:'teams'})); }catch(e){}
   };
   ws.onclose = function(){
@@ -906,6 +938,11 @@ function connect(){
       if(d && d._req === 'state') broadcast();
       // 別の端末で操作した、より新しい試合の状態が届いたら、こちらもそれに合わせる
       // （閉じていたあいだに進んだスコアを、開き直したときに古い状態で戻さないため）
+      // 登録してある選手が届いた（この試合のチームの分）
+      if(d && d._teamapp && d.id && Array.isArray(d.players)){
+        ROSTER[d.id] = d.players;
+        if(d.id === S.aid || d.id === S.hid) broadcast();
+      }
       if(d && d._ctl === true && d._simple && (Number(d.at) || 0) > (S.at || 0)){
         adoptState(d);
       }
@@ -1167,7 +1204,7 @@ tap(g('a-reset'),  function(){
   push();
   EDIT = null;
   S = newGame({maxInn:S.maxInn, aab:S.aab, hnm:S.hnm, aid:S.aid, hid:S.hid, nameMode:S.nameMode,
-    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn, oo:S.oo, obt:S.obt});
+    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn, oo:S.oo, an:S.an, obt:S.obt});
   commit();
   toast('リセットしました');
 });
@@ -1245,8 +1282,8 @@ function paintShare(){
   ['away','home'].forEach(function(k){
     g('oo-tn-' + k).textContent = (k === 'away' ? S.aab : S.hnm) || (k === 'away' ? '先攻' : '後攻');
     var b = g('oo-' + k);
-    b.textContent = S.oo[k] ? '打順を出す' : '出さない';
-    b.className = S.oo[k] ? 'on' : '';
+    b.textContent = S.an[k] ? '名前を自動' : S.oo[k] ? '打順だけ' : '出さない';
+    b.className = (S.oo[k] || S.an[k]) ? 'on' : '';
     g('bo-' + k).textContent = (S.bo[k] || 1) + '番';
     g('obt-tn-' + k).textContent = (k === 'away' ? S.aab : S.hnm) || (k === 'away' ? '先攻' : '後攻');
     ['pn','pm','cn','cm'].forEach(function(f){
@@ -1398,9 +1435,13 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-ltatk]'), function
 ['away','home'].forEach(function(k){
   tap(g('oo-' + k), function(){
     boFix(); push();
-    S.oo[k] = !S.oo[k];
+    // 押すたびに「出さない → 打順だけ → 名前を自動 → 出さない」と切りかわる
+    if(!S.oo[k] && !S.an[k]){ S.oo[k] = true; }
+    else if(S.oo[k] && !S.an[k]){ S.an[k] = true; }
+    else { S.oo[k] = false; S.an[k] = false; }
+    rosterReq();
     commit(); paintShare();
-    toast(S.oo[k] ? '打順だけを配信に出します' : '打順は出しません');
+    toast(S.an[k] ? '打順に合わせて名前を出します（登録がない打順は打順だけ）' : S.oo[k] ? '打順だけを配信に出します' : '打順は出しません');
   });
 });
 Array.prototype.forEach.call(document.querySelectorAll('[data-bo]'), function(b){
@@ -1443,6 +1484,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-nm]'), function(b)
     push();
     if(side === 'away'){ S.aid = id; if(t) S.aab = t.name; }
     else { S.hid = id; if(t) S.hnm = t.name; }
+    rosterReq();
     commit(); sendTeamCfg();
     if(t) toast((side === 'away' ? '先攻：' : '後攻：') + t.name);
   });
@@ -1490,7 +1532,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-12b';
+var APP_VER = '2026-12-13a';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

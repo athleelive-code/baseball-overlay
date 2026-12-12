@@ -539,7 +539,14 @@ wss.on('connection', (ws, req) => {
       teamPlayers[d.id] = text; teamPlayersAt[d.id] = at; saveTeams();
       wss.clients.forEach((c) => {
         if (c !== ws && c.readyState === 1 && c.role === 'team' && c.teamId === d.id) c.send(text);
+        // かんたんスコア（配信する人）にも送る。打順に合わせて名前を自動で出すため
+        if (c !== ws && c.readyState === 1 && c.role === 'op') c.send(text);
       });
+      return;
+    }
+    // かんたんスコアからの「このチームの選手をください」（この試合のチームの名前を自動で出すため）
+    if (d && d._req === 'roster') {
+      if (ws.role === 'op' && Array.isArray(d.ids)) d.ids.forEach((id) => { if (teamPlayers[id]) ws.send(teamPlayers[id]); });
       return;
     }
     if (d && d._req === 'teamapp') {

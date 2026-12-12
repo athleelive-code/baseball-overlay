@@ -102,6 +102,12 @@ body.adtop-off .ov-adtop > img,body.adtop-off .ov-adtop > .ov-adtop-grid{
 .ov-team-row:first-child{border-bottom:1px solid rgba(255,255,255,.08)}
 .ov-team-ind{width:3px;border-radius:1px;align-self:stretch;background:rgba(255,255,255,.1);flex-shrink:0}
 .ov-team-ind.active{background:var(--red)}
+/* かんたんスコア：攻撃中のチームの印を太くして、光って見えるようにする（ゆっくり明るさが変わる） */
+body.simple .ov-team-ind{width:9px;border-radius:5px;margin:7px 2px 7px 0;background:rgba(255,255,255,.08)}
+body.simple .ov-team-ind.active{background:linear-gradient(180deg,#ff8a8a 0%,#ff2d45 45%,#d10a26 100%);
+  box-shadow:0 0 6px 1px rgba(255,70,90,.95),0 0 16px 3px rgba(255,40,60,.6);animation:indGlow 2.4s ease-in-out infinite}
+@keyframes indGlow{0%,100%{box-shadow:0 0 6px 1px rgba(255,70,90,.95),0 0 16px 3px rgba(255,40,60,.55);filter:brightness(1)}
+  50%{box-shadow:0 0 10px 2px rgba(255,110,120,1),0 0 26px 6px rgba(255,50,70,.75);filter:brightness(1.25)}}
 /* ロゴは行の高さいっぱい。高さは固定にして、縦長ロゴを入れてもスコア欄が
    縦に伸びないようにする。横幅は縦横比なり（上限つき）で、横長ロゴも大きく出せる */
 /* 縦は帯いっぱい。横長ロゴは幅の上限で潰れて小さく見えるので、上限は固定値では
@@ -1566,13 +1572,18 @@ function applyBattery(d){
 var _ordKey='';
 function _ordPaint(s){
   var side = s.top!==false ? 'away' : 'home';
-  var on = s.oo && s.oo[side] && s.ltOn!==false && s.bo;
+  var auto = s.an && s.an[side];
+  var on = ((s.oo && s.oo[side]) || auto) && s.ltOn!==false && s.bo;
   if(!on){ _ordKey=''; return; }
   var n = Number(s.bo[side])||1;
-  var key = side+'|'+s.inn+'|'+n;
+  // 名前を自動：登録してある、その打順の選手。登録がなければ打順だけ
+  var bp = auto && s.bat && s.bat[side];
+  var key = side+'|'+s.inn+'|'+n+'|'+(bp ? bp.name+bp.num+bp.pos : '');
   if(key===_ordKey) return;
   _ordKey = key;
-  applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:(side==='away'?s.aab:s.hnm)||'', p:{order:n, ordOnly:true}});
+  var tn = (side==='away'?s.aab:s.hnm)||'';
+  if(bp) applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:tn, p:{num:bp.num, name:bp.name, yomi:bp.yomi, pos:bp.pos, order:bp.order}});
+  else applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:tn, p:{order:n, ordOnly:true}});
 }
 // スコア表のダイヤモンドの右に、いま守っているチームのバッテリーを出す（かんたんスコアのとき）
 var _sbtKey='';
