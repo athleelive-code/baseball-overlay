@@ -208,6 +208,15 @@ body.simple .ov-sbt.show{display:flex}
 .sbt-nm.sm{font-size:28px;font-weight:800;color:rgba(255,255,255,.88)}
 .sbt-no{font-size:20px;font-weight:800;color:rgba(255,255,255,.65)}
 .sbt-no:empty{display:none}
+/* かんたんスコア用：球速（スピードアプリで入れたとき、バッテリーの右に8秒出る） */
+.ov-sbs{display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin-left:2px;padding:0 14px;
+  border-left:1px solid rgba(255,255,255,.12);white-space:nowrap;line-height:1}
+body.simple .ov-sbs.show{display:flex;animation:sbtIn .45s cubic-bezier(.2,1.2,.4,1) both}
+.sbs-r{display:flex;align-items:baseline;gap:4px}
+.sbs-v{font-size:46px;font-weight:900;color:#7dff5a;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px rgba(0,0,0,.85),0 0 12px rgba(125,255,90,.35)}
+.sbs-u{font-size:17px;font-weight:800;color:rgba(255,255,255,.75)}
+.sbs-t{font-size:18px;font-weight:800;color:rgba(255,255,255,.88)}
+.sbs-t:empty{display:none}
 .ov-pc-l1,.ov-pc-l2{display:flex;align-items:center}
 .ov-pcinfo-tag{display:flex;align-items:center;flex-shrink:0;border-radius:4px;
   background:var(--team-color-pc,rgba(26,86,160,.9));color:#fff;
@@ -710,6 +719,11 @@ if(/[?&]lt=1/.test(location.search)){
     <div class="ov-sbt" id="ov-sbt">
       <div class="sbt-l"><span class="sbt-tag">投</span><span class="sbt-nm" id="sbt-pn"></span><span class="sbt-no" id="sbt-pno"></span></div>
       <div class="sbt-l" id="sbt-cw"><span class="sbt-tag">捕</span><span class="sbt-nm sm" id="sbt-cn"></span><span class="sbt-no" id="sbt-cno"></span></div>
+    </div>
+    <!-- かんたんスコア用：球速（入力がないときは出さない） -->
+    <div class="ov-sbs" id="ov-sbs">
+      <div class="sbs-r"><span class="sbs-v" id="sbs-v"></span><span class="sbs-u">km/h</span></div>
+      <span class="sbs-t" id="sbs-t"></span>
     </div>
     <!-- 広告エリア（スライド展開時に表示） -->
     <div class="ov-ad-slide" id="ov-ad-area">
@@ -1528,11 +1542,14 @@ function applySpeed(sp){
   _seenSpdTs=sp.ts;
   if(_spdTimer){ clearTimeout(_spdTimer); _spdTimer=null; }
   var sw=g('ov-pcinfo-s'), sv=g('ov-pcinfo-sv'), st=g('ov-pcinfo-st');
-  var clr=function(){ if(sv)sv.textContent=''; if(st)st.textContent=''; if(sw)sw.style.display='none'; };
+  var bx=g('ov-sbs');
+  var clr=function(){ if(sv)sv.textContent=''; if(st)st.textContent=''; if(sw)sw.style.display='none'; if(bx)bx.classList.remove('show'); };
   if(sp.clear || sp.v==null){ clr(); return; }
   if(sv) sv.textContent = String(sp.v)+' km/h';
   if(st) st.textContent = sp.type ? '（'+sp.type+'）' : '';
   if(sw) sw.style.display='';
+  // かんたんスコアの画面では、バッテリーの右に大きく出す
+  if(bx){ set('sbs-v', String(sp.v)); set('sbs-t', sp.type||''); bx.classList.remove('show'); void bx.offsetWidth; bx.classList.add('show'); }
   _spdTimer=setTimeout(clr, 8000);
 }
 var _scoreDispSec=0;
