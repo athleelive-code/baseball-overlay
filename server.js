@@ -359,6 +359,7 @@ app.post('/api/scan-team', async (req, res) => {
 });
 
 let lastState = null;
+let lastCtlAt = 0;   // 預かっている状態を、かんたんスコアで操作した時刻
 let lastStateAt = 0;
 // 復帰用キャッシュの有効期限（12時間）。これより古い状態は「前の試合」とみなして配らない。
 const LAST_STATE_TTL = 12 * 60 * 60 * 1000;
@@ -486,7 +487,23 @@ wss.on('connection', (ws, req) => {
     // 全状態（コントローラー _ctl:true）だけを復帰用に保存する。
     // _pcEdit の部分更新や {_req:'state'} を保存すると、overlay 再接続時に
     // カウント・走者・スコアが消えた状態で初期化されてしまう。
-    if (d && d._ctl === true) { lastState = text; lastStateAt = Date.now(); }
+    if (d && d._ctl === true) {
+      // 古い状態での上書きを防ぐ：かんたんスコアは操作した時刻（at）を付けて送ってくる。
+      // 預かっている状態より古いもの（別の端末に開きっぱなしの古い画面など）は受け取らず、
+      // 送ってきた画面には今の状態を返す（その画面が今の状態に合わせられるように）
+      const at = Number(d.at) || 0;
+      if (lastCtlAt > 0 && at < lastCtlAt) {
+        if (lastState) ws.send(ctlFor(ws, lastState, JSON.parse(lastState)));
+        return;
+      }
+      lastState = text; lastStateAt = Date.now(); lastCtlAt = at;
+    }
+    // 「今の状態をください」には、預かっている状態があればサーバーが答える。
+    // ほかの画面に聞いて回ると、古い画面が古い状態を送ってきてスコアが戻ってしまうため
+    if (d && d._req === 'state' && lastState && (Date.now() - lastStateAt) < LAST_STATE_TTL) {
+      ws.send(ctlFor(ws, lastState, JSON.parse(lastState)));
+      return;
+    }
     // 広告は更新時刻（at）が新しいものだけ預かる。古い設定の端末が
     // つながり直しても、預かっている新しい設定を上書きしない
     if (d && d._adcfg) {

@@ -506,7 +506,7 @@ function undo(){
   commit();
 }
 // 変更を確定する（描画・保存・送信）
-function commit(){ paint(); save(); broadcast(); }
+function commit(){ S.at = Date.now(); paint(); save(); broadcast(); }
 
 // ── 得点 ───────────────────────────────────────────────────────────────
 function arrOf(team){ return team === 'away' ? S.asc : S.hsc; }
@@ -849,7 +849,7 @@ function broadcast(){
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
       bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null,
       asc:S.asc.slice(), hsc:S.hsc.slice(),
-      gameId:S.gameId,
+      gameId:S.gameId, at:S.at || 0,
       // 簡易版で使わないものは、はっきり切っておく
       showHits:false, showErrs:false, adTopOn:false,
       showBSO:true, showBat:false, showDef:false, showBatter:false, showPC:false,
@@ -860,6 +860,24 @@ function broadcast(){
       _simple:true
     }));
   }catch(e){}
+}
+function adoptState(d){
+  ['inn','top','maxInn','b','s','o','aab','hnm','ltPos','ltSize','ltLift','gameId','at'].forEach(function(k){ if(k in d) S[k] = d[k]; });
+  if(d.r) S.r = {1:!!d.r[1], 2:!!d.r[2], 3:!!d.r[3]};
+  if(Array.isArray(d.asc)) S.asc = d.asc.slice();
+  if(Array.isArray(d.hsc)) S.hsc = d.hsc.slice();
+  if('aid' in d) S.aid = d.aid || '';
+  if('hid' in d) S.hid = d.hid || '';
+  if(d.nameMode) S.nameMode = d.nameMode;
+  if('ltOn' in d) S.ltOn = d.ltOn !== false;
+  if('ltAtk' in d) S.ltAtk = d.ltAtk !== false;
+  if(d.bo) S.bo = {away:d.bo.away || 1, home:d.bo.home || 1};
+  if(d.oo) S.oo = {away:!!d.oo.away, home:!!d.oo.home};
+  if(d.obt) S.obt = d.obt;
+  if(d.gameEnd) S.ge = {on:!!d.gameEnd.on, reason:d.gameEnd.reason || ''};
+  if(d.xOn) S.xOn = Object.assign({}, d.xOn);
+  save(); paint();
+  try{ if(!g('share').hidden) paintShare(); }catch(e){}
 }
 function connect(){
   var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?simple=1';
@@ -886,6 +904,11 @@ function connect(){
     try{
       var d = JSON.parse(e.data);
       if(d && d._req === 'state') broadcast();
+      // 別の端末で操作した、より新しい試合の状態が届いたら、こちらもそれに合わせる
+      // （閉じていたあいだに進んだスコアを、開き直したときに古い状態で戻さないため）
+      if(d && d._ctl === true && d._simple && (Number(d.at) || 0) > (S.at || 0)){
+        adoptState(d);
+      }
       if(d && d._teams && Array.isArray(d.list) && (Number(d.at) || 0) > REG.at){
         REG = {at:Number(d.at) || 0, list:d.list};
         try{ localStorage.setItem(REG_KEY, JSON.stringify(REG)); }catch(e2){}
@@ -1463,6 +1486,21 @@ load();
 paint();
 connect();
 wake();
+
+// ── 新しい版への自動の入れかえ ──
+// 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
+// 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
+var APP_VER = '2026-12-12b';
+function checkUpdate(){
+  try{
+    fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+      var m = t.match(/var APP_VER = '([^']+)'/);
+      if(m && m[1] !== APP_VER){ try{ save(); }catch(e){} location.reload(); }
+    }).catch(function(){});
+  }catch(e){}
+}
+setInterval(checkUpdate, 60000);
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) checkUpdate(); });
 </script>
 </body>
 </html>

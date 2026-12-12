@@ -970,6 +970,21 @@ window.addEventListener('resize', pvFit);
 pvPaint();
 
 connect();
+
+// ── 新しい版への自動の入れかえ ──
+// 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
+// 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
+var APP_VER = '2026-12-12b';
+function checkUpdate(){
+  try{
+    fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+      var m = t.match(/var APP_VER = '([^']+)'/);
+      if(m && m[1] !== APP_VER){  location.reload(); }
+    }).catch(function(){});
+  }catch(e){}
+}
+setInterval(checkUpdate, 60000);
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) checkUpdate(); });
 </script>
 </body>
 </html>
