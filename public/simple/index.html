@@ -645,6 +645,24 @@ function rosterReq(){
   try{ ws.send(JSON.stringify({_req:'roster', ids:ids})); }catch(e){}
 }
 function splitNm(t){ return String(t || '').trim().split(/[\s　]+/).filter(Boolean); }
+// メンバー表の守備位置（投＝1・捕＝2）から、そのチームのバッテリーを取り出す
+function airNm(p, list){
+  var nm = splitNm(p.name);
+  if(S.nameMode === 'full' || nm.length < 2) return String(p.name || '').trim();
+  var twin = list.some(function(o){ return o !== p && splitNm(o.name)[0] === nm[0]; });
+  return twin ? nm[0] + nm[1].charAt(0) : nm[0];
+}
+function rosterBattery(k){
+  var id = k === 'away' ? S.aid : S.hid, list = id && ROSTER[id];
+  if(!list) return null;
+  var pick = function(pos){
+    var best = null;
+    list.forEach(function(o){ if(String(o.pos) === pos && (!best || (o.order && !best.order))) best = o; });
+    return best ? {name:airNm(best, list), num:best.num || ''} : null;
+  };
+  var p = pick('1'), c = pick('2');
+  return p ? {p:p, c:c} : null;
+}
 // いま打順の選手（名前を自動で出すチームだけ）。チーム用アプリと同じ出し方（苗字だけ・同じ苗字は1文字足す）
 function batAt(k){
   if(!S.an || !S.an[k]) return null;
@@ -878,6 +896,7 @@ function broadcast(){
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
       bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null,
       an:S.an || {away:false, home:false}, bat:{away:batAt('away'), home:batAt('home')},
+      rbt:{away:rosterBattery('away'), home:rosterBattery('home')},
       asc:S.asc.slice(), hsc:S.hsc.slice(),
       gameId:S.gameId, at:S.at || 0,
       // 簡易版で使わないものは、はっきり切っておく
@@ -1532,7 +1551,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13a';
+var APP_VER = '2026-12-13b';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

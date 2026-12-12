@@ -1591,10 +1591,15 @@ function _sbtPaint(){
   var el=g('ov-sbt'); if(!el) return;
   var s=_ltState;
   var def = s ? (s.top!==false ? 'home' : 'away') : '';
+  // 出す順番：①チーム用アプリが知らせてきたバッテリー ②メンバー表の守備位置（投・捕）
+  //           ③かんたんスコアで手入力したもの（選手を登録していないチーム用）
   var bt = def ? _btByTeam[def] : null;
-  // かんたんスコアで手入力したバッテリー（選手を登録していないチーム）があれば、そちらを出す
+  if(!bt || !bt.p){
+    var r = s && s.rbt && s.rbt[def];
+    if(r && r.p) bt = {p:r.p, c:r.c || null, tn:''};
+  }
   var m = s && s.obt && s.obt[def];
-  if(m && (m.pn || m.pm)){
+  if((!bt || !bt.p) && m && (m.pn || m.pm)){
     bt = {p:{name:m.pm||'', num:m.pn||''}, c:(m.cn||m.cm) ? {name:m.cm||'', num:m.cn||''} : null, tn:''};
   }
   if(!bt || !bt.p || (s && s.ltOn===false)){ el.classList.remove('show'); _sbtKey=''; return; }
