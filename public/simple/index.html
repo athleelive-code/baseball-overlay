@@ -399,6 +399,13 @@ button:active{background:#30363d}
       <button id="oo-home">出さない</button>
       <button data-bo="home" data-d="-1" aria-label="打順を1つ戻す">−</button><span class="oob" id="bo-home">1番</span><button data-bo="home" data-d="1" aria-label="打順を1つ進める">＋</button></div>
 
+    <div class="sh">配信画面の言葉（英語・日本語）</div>
+    <div class="note">スコア表の印（R・H・E、P・C）と、選手名・スタメン・守備位置の言葉を切りかえます。</div>
+    <div class="nmode">
+      <button id="btl-ja" data-btl="ja">日本語</button>
+      <button id="btl-en" data-btl="en">英語</button>
+    </div>
+
     <div class="sh">登録していないチームのバッテリー</div>
     <div class="note">選手を登録していないチームが守っているあいだ、ここに入れた投手・捕手をスコア表に出します。背番号だけでも、名前だけでもかまいません。投手が交代したら書き換えてください。</div>
     <div class="btin"><span class="oot" id="obt-tn-away">先攻</span>
@@ -475,6 +482,7 @@ function newGame(keep){
     // 選手を登録してあるチームは、打順に合わせて名前を自動で出すか
     an:{away:!!(keep && keep.an && keep.an.away), home:!!(keep && keep.an && keep.an.home)},
     // 選手を登録していないチームのバッテリー（守っているときにスコア表へ出す）。背番号・名前とも空でよい
+    btl:(keep && keep.btl) || 'en',
     obt:(keep && keep.obt) || {away:{pn:'',pm:'',cn:'',cm:''}, home:{pn:'',pm:'',cn:'',cm:''}},
     gameId: Date.now()
   };
@@ -894,7 +902,7 @@ function broadcast(){
       aab:S.aab, hnm:S.hnm, aid:S.aid || '', hid:S.hid || '', nameMode:S.nameMode === 'full' ? 'full' : 'sei',
       ltPos:S.ltPos || 'br', ltSize:Number(S.ltSize) || 1, ltLift:Number(S.ltLift) || 0,
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
-      bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null,
+      bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null, btl:S.btl === 'ja' ? 'ja' : 'en',
       an:S.an || {away:false, home:false}, bat:{away:batAt('away'), home:batAt('home')},
       rbt:{away:rosterBattery('away'), home:rosterBattery('home')},
       asc:S.asc.slice(), hsc:S.hsc.slice(),
@@ -924,6 +932,7 @@ function adoptState(d){
   if(d.oo) S.oo = {away:!!d.oo.away, home:!!d.oo.home};
   if(d.an) S.an = {away:!!d.an.away, home:!!d.an.home};
   if(d.obt) S.obt = d.obt;
+  if(d.btl) S.btl = d.btl;
   if(d.gameEnd) S.ge = {on:!!d.gameEnd.on, reason:d.gameEnd.reason || ''};
   if(d.xOn) S.xOn = Object.assign({}, d.xOn);
   save(); paint();
@@ -1223,7 +1232,7 @@ tap(g('a-reset'),  function(){
   push();
   EDIT = null;
   S = newGame({maxInn:S.maxInn, aab:S.aab, hnm:S.hnm, aid:S.aid, hid:S.hid, nameMode:S.nameMode,
-    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn, oo:S.oo, an:S.an, obt:S.obt});
+    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn, oo:S.oo, an:S.an, obt:S.obt, btl:S.btl});
   commit();
   toast('リセットしました');
 });
@@ -1291,6 +1300,8 @@ function paintShare(){
   g('reg-wipe').hidden = !REG.list.length;
   g('nm-sei').className = S.nameMode === 'full' ? '' : 'on';
   g('nm-full').className = S.nameMode === 'full' ? 'on' : '';
+  g('btl-ja').className = S.btl === 'ja' ? 'on' : '';
+  g('btl-en').className = S.btl === 'ja' ? '' : 'on';
   g('logo-1').className = S.logoOn !== false ? 'on' : '';
   g('logo-0').className = S.logoOn === false ? 'on' : '';
   g('lton-1').className = S.ltOn !== false ? 'on' : '';
@@ -1489,6 +1500,13 @@ tap(g('lt-hide'), function(){
   toast('選手名を消しました');
 });
 // 配信に出す選手名（苗字だけ／フルネーム）
+Array.prototype.forEach.call(document.querySelectorAll('[data-btl]'), function(b){
+  b.addEventListener('click', function(){
+    S.btl = b.getAttribute('data-btl');
+    commit(); paintShare();
+    toast(S.btl === 'ja' ? '配信画面を日本語にしました' : '配信画面を英語にしました');
+  });
+});
 Array.prototype.forEach.call(document.querySelectorAll('[data-nm]'), function(b){
   tap(b, function(){
     S.nameMode = b.getAttribute('data-nm');
@@ -1551,7 +1569,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13b';
+var APP_VER = '2026-12-13c';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

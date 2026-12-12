@@ -44,6 +44,7 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .team .tg{font-size:.75em;font-weight:800;color:#8b949e;margin-top:.15em}
 .team .tg.on{color:#f5c518}
 .row .show.off{background:#21262d;border-color:#30363d;color:#6e7681}
+.row .edit{flex:none;width:var(--tap);min-width:var(--tap);padding:0;font-size:1.1em;color:#8b949e}
 .lineup.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .team .tn{font-size:1.3em;font-weight:800;line-height:1.2;word-break:break-all}
 
@@ -134,6 +135,8 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 /* 打順を動かす */
 .row .ord,.row .grip{touch-action:none;cursor:grab}
 .row .grip{flex:none;width:2.6em;padding:0;font-size:1.15em;color:#6e7681}
+.row.hold{outline:2px solid #3fdc6a;outline-offset:2px;border-radius:.5em}
+.row.holding .ord,.row.holding .grip{background:#1d3b25}
 .row.dragging{opacity:.85;position:relative;z-index:4;box-shadow:0 .3em 1em rgba(0,0,0,.6);pointer-events:none}
 .row.drop{outline:2px solid #f5c518;outline-offset:2px;border-radius:.5em}
 .benchdrop{margin-top:var(--gap);min-height:var(--tap);display:flex;align-items:center;justify-content:center;
@@ -168,13 +171,13 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 
   <div class="airnote" id="airnote"></div>
   <div class="hd">スタメン（打順）</div>
-  <div class="note">打順の数字を上下に動かすと、打順を入れかえられます。9番より下に動かすと控えに戻ります。</div>
+  <div class="note">打順の数字を<b>長押し</b>（緑の枠が出るまで）して上下に動かすと打順を入れかえ、動かさずに離すと選手交代です。9番より下に動かすと控えに戻ります。</div>
   <div class="list" id="starters"></div>
   <div class="benchdrop" id="benchdrop" data-slot="0" hidden>ここに入れると控えに戻ります</div>
   <div style="height:var(--sep)"></div>
-  <button class="big lineup" id="b-lineup">📋 スタメンを画面に出す</button>
+  <button class="big lineup" id="b-lineup">▶ スタメンを画面に出す</button>
   <div style="height:var(--gap)"></div>
-  <button class="big lineup" id="b-def">🧤 守備位置を画面に出す</button>
+  <button class="big lineup" id="b-def">▶ 守備位置を画面に出す</button>
 
   <div class="hd">控え</div>
   <div class="list" id="bench" data-slot="0"></div>
@@ -197,10 +200,12 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 
   <div class="hd">使い方</div>
   <div class="note">
-    ・打順の数字を押す → その打順に入る選手を選ぶ（入れ替えもこれで）<br>
-    ・打順の数字を押したまま上下に動かす → 打順が変わります。9番より下に動かすと控えに戻ります。控えの ≡ を打順の上に動かすと交代です<br>
+    ・打順の数字（控えは ≡）を長押し → 緑の枠が出たら「つかんだ」しるしです<br>
+    ・つかんだまま上下に動かす → 打順が変わります。9番より下に動かすと控えに戻ります。控えの ≡ を打順の上に動かすと交代です<br>
+    ・つかんで動かさずに離す → 選手交代（入る選手・交代する選手を選びます）<br>
+    ・あいている打順の数字を押す → その打順に入る選手を選ぶ<br>
     ・守備の欄を押す → 守備位置を選ぶ<br>
-    ・名前を押す → 背番号・名前を直す<br>
+    ・✎ を押す → 背番号・名前を直す<br>
     ・▶ を押す → 配信画面の下に、その選手の名前が出ます。出ている選手は ■ になり、押すと消えます<br>
     ・場内アナウンスの名簿として見るだけの使い方もできます（▶ を押さなければ配信には出ません）
   </div>
@@ -314,7 +319,7 @@ function paint(){
     } else {
       h += '<button class="pos none" data-ord="' + n + '">−</button>' +
         '<button class="who empty" data-ord="' + n + '">＋ 選手を選ぶ</button>' +
-        '<span style="width:3.4em;flex:none"></span>';
+        '<span style="width:calc(3.4em + var(--tap) + var(--gap));flex:none"></span>';
     }
     h += '</div>';
   }
@@ -331,17 +336,18 @@ function paint(){
 
   var lb = g('b-lineup');
   lb.className = 'big lineup' + (LU_ON ? ' on' : '') + (SIDE ? '' : ' off');
-  lb.textContent = LU_ON ? '📋 スタメンを消す' : '📋 スタメンを画面に出す';
+  lb.textContent = LU_ON ? '■ スタメンを消す' : '▶ スタメンを画面に出す';
   var db = g('b-def');
   db.className = 'big lineup' + (DF_ON ? ' on' : '') + (SIDE ? '' : ' off');
-  db.textContent = DF_ON ? '🧤 守備位置を消す' : '🧤 守備位置を画面に出す';
+  db.textContent = DF_ON ? '■ 守備位置を消す' : '▶ 守備位置を画面に出す';
   g('b-sec').textContent = SEC ? '表示 ' + SEC + '秒' : '消すまで表示';
 }
 function whoBtn(p){
-  return '<button class="who" data-edit="' + p.id + '"><span class="no">' + esc(p.num ? '#' + p.num : '') + '</span>' +
+  return '<button class="who" data-whohint="' + p.id + '"><span class="no">' + esc(p.num ? '#' + p.num : '') + '</span>' +
     '<span style="min-width:0"><span class="nm">' + esc(p.name || '（名前なし）') + '</span>' +
     (noSpace(p) ? '<span class="warn">⚠ 苗字と名前の間にスペースを</span>'
-      : p.yomi ? '<span class="ym">' + esc(p.yomi) + '</span>' : '') + '</span></button>';
+      : p.yomi ? '<span class="ym">' + esc(p.yomi) + '</span>' : '') + '</span></button>' +
+    '<button class="edit" data-edit="' + p.id + '" aria-label="直す">✎</button>';
 }
 function showBtn(p){
   var on = LT_ON === p.id;
@@ -359,12 +365,12 @@ function closeSheet(){ g('sheet').hidden = true; g('sbox').innerHTML = ''; }
 g('sheet').addEventListener('click', function(ev){ if(ev.target === g('sheet')) closeSheet(); });
 
 // 打順 n に入る選手を選ぶ。選んだ選手が別の打順にいたら、元の選手と入れ替える
-function pickOrder(n){
+function pickOrder(n, isSub){
   var cur = atOrder(n);
   var list = T.players.slice().sort(function(a, b){
     return (a.order || 99) - (b.order || 99) || numSort(a, b);
   });
-  var h = '<h3>' + n + '番に入る選手</h3>';
+  var h = '<h3>' + n + '番' + (isSub && cur ? 'の選手交代（' + esc(cur.name || '') + '）' : 'に入る選手') + '</h3>';
   if(!list.length) h += '<div class="note">先に「＋ 選手を追加」で選手を登録してください</div>';
   list.forEach(function(p){
     if(cur && p.id === cur.id) return;
@@ -378,6 +384,25 @@ function pickOrder(n){
   ORD_TARGET = n;
 }
 var ORD_TARGET = 0;
+// 長押しで選手交代：スタメン → その打順に入る選手を選ぶ／控え → 交代するスタメンを選ぶ
+function subPlayer(id){
+  var p = byId(id); if(!p) return;
+  if(p.order){ pickOrder(p.order, true); return; }
+  var h = '<h3>' + esc(p.name || '選手') + ' と交代する選手</h3>';
+  var any = false;
+  for(var n = 1; n <= 9; n++){
+    var c = atOrder(n);
+    any = true;
+    h += '<button class="pick" data-subin="' + n + '"><span class="tag">' + n + '番</span>' +
+      (c ? '<span class="no" style="color:#9ec5ff;font-weight:800">' + esc(c.num ? '#' + c.num : '') + '</span>' +
+           '<span>' + esc(c.name || '（名前なし）') + (c.pos ? '（' + POS_S[c.pos] + '）' : '') + '</span>'
+         : '<span style="color:#6e7681">（あいています）</span>') + '</button>';
+  }
+  h += '<button data-close>やめる</button>';
+  sheet(h);
+  SUB_ID = id;
+}
+var SUB_ID = '';
 function setOrder(id){
   var n = ORD_TARGET, cur = atOrder(n);
   if(!id){ if(cur){ cur.order = 0; } }
@@ -847,9 +872,13 @@ document.addEventListener('click', function(ev){
   var b = ev.target.closest ? ev.target.closest('button') : null;
   if(!b) return;
   if(DRAG_DONE){ DRAG_DONE = false; return; }   // 動かしたあとの「押した」は無視する
-  if(b.classList.contains('grip')){ toast('上下に動かすと、打順に入れられます'); return; }
+  if(b.classList.contains('grip')){ toast('長押しして動かすと打順に入ります。長押しして離すと交代です'); return; }
   var a;
+  // 選手がいる打順の数字は、軽く押しただけでは何もしない（うっかり変わらないように）
+  if(b.hasAttribute('data-drag') && b.classList.contains('ord')){ toast('長押しして動かすと打順を入れかえ。長押しして離すと選手交代です'); return; }
   if((a = b.getAttribute('data-ord')) !== null) return pickOrder(Number(a));
+  if((a = b.getAttribute('data-subin')) !== null){ var sid = SUB_ID; closeSheet(); moveTo(sid, Number(a)); toast('交代しました'); return; }
+  if((a = b.getAttribute('data-whohint')) !== null){ toast('名前や背番号を直すときは ✎ を押してください'); return; }
   if((a = b.getAttribute('data-pickord')) !== null) return setOrder(a);
   if((a = b.getAttribute('data-pos')) !== null) return pickPos(a);
   if((a = b.getAttribute('data-setpos')) !== null) return setPos(a);
@@ -927,17 +956,34 @@ function dragTarget(x, y){
   var el = document.elementFromPoint(x, y);
   return el && el.closest ? el.closest('[data-slot]') : null;
 }
+// 押したまま0.5秒で「つかむ」。つかんでから動かす → 打順を動かす／動かさずに離す → 選手交代
+var HOLD_MS = 500;
 document.addEventListener('pointerdown', function(ev){
   var h = ev.target.closest ? ev.target.closest('[data-drag]') : null;
   if(!h) return;
-  DRAG = {id:h.getAttribute('data-drag'), row:h.closest('.row'), y0:ev.clientY, on:false, tgt:null, pid:ev.pointerId};
+  var row = h.closest('.row');
+  DRAG = {id:h.getAttribute('data-drag'), row:row, y0:ev.clientY, held:false, on:false, tgt:null, pid:ev.pointerId};
+  row.classList.add('holding');
+  var d = DRAG;
+  d.timer = setTimeout(function(){
+    if(DRAG !== d) return;
+    d.held = true;
+    row.classList.remove('holding'); row.classList.add('hold');
+    try{ if(navigator.vibrate) navigator.vibrate(30); }catch(e){}
+  }, HOLD_MS);
 });
 document.addEventListener('pointermove', function(ev){
   if(!DRAG || ev.pointerId !== DRAG.pid) return;
   var dy = ev.clientY - DRAG.y0;
+  if(!DRAG.held){
+    // つかむ前に指が動いた → やめる（うっかり動かさないように）
+    if(Math.abs(dy) > 10){ dragCancelHold(); }
+    return;
+  }
   if(!DRAG.on){
     if(Math.abs(dy) < 10) return;
     DRAG.on = true;
+    DRAG.row.classList.remove('hold');
     DRAG.row.classList.add('dragging');
     var p = byId(DRAG.id);
     g('benchdrop').hidden = !(p && p.order);
@@ -955,10 +1001,26 @@ document.addEventListener('pointermove', function(ev){
     if(t && t !== DRAG.row) t.classList.add('drop');
   }
 }, {passive:false});
+function dragCancelHold(){
+  var d = DRAG; if(!d) return;
+  clearTimeout(d.timer);
+  d.row.classList.remove('holding', 'hold');
+  DRAG = null;
+  DRAG_DONE = true; setTimeout(function(){ DRAG_DONE = false; }, 400);
+}
 function dragEnd(ev, cancel){
   if(!DRAG || (ev && ev.pointerId !== DRAG.pid)) return;
   var d = DRAG; DRAG = null;
-  if(!d.on) return;
+  clearTimeout(d.timer);
+  d.row.classList.remove('holding', 'hold');
+  if(!d.on){
+    // 長押しして動かさずに離した → 選手交代
+    if(d.held && !cancel){
+      DRAG_DONE = true; setTimeout(function(){ DRAG_DONE = false; }, 400);
+      subPlayer(d.id);
+    }
+    return;
+  }
   DRAG_DONE = true;
   setTimeout(function(){ DRAG_DONE = false; }, 400);
   d.row.classList.remove('dragging'); d.row.style.transform = '';
@@ -983,7 +1045,7 @@ function pvFit(){
 function pvPaint(){
   var box = g('pvbox'), f = g('pvf');
   box.hidden = !PV_ON;
-  g('pv-tog').textContent = PV_ON ? '名前のプレビューを隠す' : '名前のプレビューを見る';
+  g('pv-tog').textContent = PV_ON ? '■ 名前のプレビューを隠す' : '▶ 名前のプレビューを見る';
   if(PV_ON){
     if(!f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/overlay.html?simple=1&lt=1';
     pvFit();
@@ -1004,7 +1066,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13b';
+var APP_VER = '2026-12-13c';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
