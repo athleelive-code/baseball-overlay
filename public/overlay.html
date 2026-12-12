@@ -1013,6 +1013,12 @@ let _histResults=null, _lastGameId=0;   // _lastGameId＝最後に見た試合�
 let _lastCtlShowDef=null,_lastCtlShowBat=null,_lastLuTeam='';
 
 function applyState(s){
+  // かんたんスコアから操作されているときは、アドレスに ?simple=1 がなくても、かんたんスコア用の見た目にする
+  // （バッテリー表示・太く光る攻撃中の印などは、この見た目のときだけ出るため）
+  if(s && s._simple && !document.body.classList.contains('simple')){
+    document.body.classList.add('simple');
+    try{ requestAnimationFrame(function(){ if(typeof _fitTeamNames==='function') _fitTeamNames(); }); }catch(e){}
+  }
   if(!s)return;
   // 全状態（コントローラー）以外は表示に触れない（部分メッセージでカウントを消さない）
   if(s._ctl!==true) return;
