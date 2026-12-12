@@ -1890,7 +1890,7 @@ function _fitTeamNames(force){
   setLogoMax('');                       // まずロゴを既定の大きさに戻して測る
   // 簡易版（?simple=1）はチーム名が主役なので、上限も下限も大きくとる
   var _sim = document.body.classList.contains('simple');
-  var MAXP = _sim ? 42 : 24, MINP = _sim ? 26 : 11, p = MAXP;
+  var MAXP = _sim ? 37 : 24, MINP = _sim ? 24 : 11, p = MAXP;
   a.style.fontSize=p+'px'; h.style.fontSize=p+'px';
   while(p>MINP && over()){ p--; a.style.fontSize=p+'px'; h.style.fontSize=p+'px'; }
   // 文字を最小まで小さくしても入らないときは、ロゴを譲らせる。
