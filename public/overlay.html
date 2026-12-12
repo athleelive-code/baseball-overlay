@@ -1575,6 +1575,32 @@ function _lang(){
   if(!document.body.classList.contains('simple')) return 'old';
   return (_ltState && _ltState.btl==='ja') ? 'ja' : 'en';
 }
+// ふりがな → ローマ字（英語の表示のとき）。ヘボン式。のばす音（おお・おう・うう）は1文字にする
+var _RM={'あ':'a','い':'i','う':'u','え':'e','お':'o','か':'ka','き':'ki','く':'ku','け':'ke','こ':'ko','さ':'sa','し':'shi','す':'su','せ':'se','そ':'so',
+'た':'ta','ち':'chi','つ':'tsu','て':'te','と':'to','な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no','は':'ha','ひ':'hi','ふ':'fu','へ':'he','ほ':'ho',
+'ま':'ma','み':'mi','む':'mu','め':'me','も':'mo','や':'ya','ゆ':'yu','よ':'yo','ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro','わ':'wa','を':'o','ん':'n',
+'が':'ga','ぎ':'gi','ぐ':'gu','げ':'ge','ご':'go','ざ':'za','じ':'ji','ず':'zu','ぜ':'ze','ぞ':'zo','だ':'da','ぢ':'ji','づ':'zu','で':'de','ど':'do',
+'ば':'ba','び':'bi','ぶ':'bu','べ':'be','ぼ':'bo','ぱ':'pa','ぴ':'pi','ぷ':'pu','ぺ':'pe','ぽ':'po','ゔ':'vu',
+'ぁ':'a','ぃ':'i','ぅ':'u','ぇ':'e','ぉ':'o'};
+var _RMY={'きゃ':'kya','きゅ':'kyu','きょ':'kyo','しゃ':'sha','しゅ':'shu','しょ':'sho','ちゃ':'cha','ちゅ':'chu','ちょ':'cho','にゃ':'nya','にゅ':'nyu','にょ':'nyo',
+'ひゃ':'hya','ひゅ':'hyu','ひょ':'hyo','みゃ':'mya','みゅ':'myu','みょ':'myo','りゃ':'rya','りゅ':'ryu','りょ':'ryo','ぎゃ':'gya','ぎゅ':'gyu','ぎょ':'gyo',
+'じゃ':'ja','じゅ':'ju','じょ':'jo','びゃ':'bya','びゅ':'byu','びょ':'byo','ぴゃ':'pya','ぴゅ':'pyu','ぴょ':'pyo','ふぁ':'fa','ふぃ':'fi','ふぇ':'fe','ふぉ':'fo'};
+function _romaji(t){
+  t=String(t||'').replace(/[ァ-ヶ]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0x60); });
+  return t.split(/[\s　]+/).filter(Boolean).map(function(w){
+    var o='', i=0;
+    while(i<w.length){
+      var two=w.substr(i,2), c=w[i];
+      if(_RMY[two]){ o+=_RMY[two]; i+=2; continue; }
+      if(c==='っ'){ var nx=_RMY[w.substr(i+1,2)]||_RM[w[i+1]]||''; o+= nx ? (nx.indexOf('ch')===0 ? 't' : nx[0]) : ''; i++; continue; }
+      if(c==='ー'){ i++; continue; }
+      if(c==='ん'){ var n2=_RM[w[i+1]]||''; o+= /^[aiueoy]/.test(n2) ? "n'" : 'n'; i++; continue; }
+      o+= _RM[c]!==undefined ? _RM[c] : c; i++;
+    }
+    o=o.replace(/n'/g,'n').replace(/ou/g,'o').replace(/oo/g,'o').replace(/uu/g,'u');
+    return o.toUpperCase();
+  }).join(' ');
+}
 function _ordE(n){ n=Number(n); var t=(n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'); return n+t; }
 function _posS(k){ return (_lang()==='en' ? _POS_SE : _POS_S)[k] || ''; }
 // スコア表の印（B・S・O、R・H・E、P・C）と、スターティングメンバー・守備位置の見出しを切りかえる
@@ -1739,10 +1765,10 @@ function _ltFill(el, d){
     el.style.setProperty('--lt-col', t.col);
     set('lt-team', t.name);
     var _en=_lang()==='en';
-    var role=[]; if(p.order) role.push(_en ? _ordE(p.order) : p.order+'番'); if(p.pos && _POS_L[p.pos]) role.push(_en ? _POS_LE[p.pos] : _POS_L[p.pos]);
+    var role=[]; if(p.order) role.push(_en ? _ordE(p.order) : p.order+'番'); if(p.pos && _POS_L[p.pos]) role.push(_en ? _POS_SE[p.pos] : _POS_L[p.pos]);   // 英語は 2B・CF のように短く
     set('lt-role', role.join('　'));
     set('lt-num', p.num || '');
-    set('lt-ym', p.yomi||'');
+    set('lt-ym', _en ? _romaji(p.yomi) : (p.yomi||''));
     set('lt-nm', p.name||'');
     // 打順だけ（名前のないチーム）：大きい文字で「3番」、上の段は「バッター」
     if(p.ordOnly){ set('lt-role', _en ? 'BATTER' : 'バッター'); set('lt-nm', _en ? _ordE(p.order) : p.order+'番'); }
