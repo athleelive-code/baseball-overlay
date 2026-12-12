@@ -100,6 +100,14 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--gap)}
 .grid button{font-weight:800;padding:.5em 0}
 .grid button.cur{background:#f5c518;color:#111;border-color:#f5c518}
+/* 守備位置えらび：だれも守っていないところ＝緑で目立たせる／もう守っている人がいるところ＝うすく */
+.grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;line-height:1.1}
+.grid button small{font-size:.62em;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid button.free{background:#0f3d1c;border:2px solid #3fdc6a;color:#fff;box-shadow:0 0 .6em rgba(63,220,106,.45)}
+.grid button.free small{color:#7dff9a}
+.grid button.taken{opacity:.55}
+.grid button.taken small{color:#aab}
+.pfree-note{font-size:.78em;color:#7dff9a;margin:0 .2em}
 .pick{display:flex;align-items:center;gap:.5em;text-align:left;width:100%}
 .pick .tag{flex:none;font-size:.75em;color:#f5c518;min-width:2.6em}
 label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949e}
@@ -388,9 +396,18 @@ function setOrder(id){
 function pickPos(id){
   var p = byId(id);
   if(!p) return;
-  var h = '<h3>' + esc(p.name || '選手') + ' の守備位置</h3><div class="grid">';
+  // スタメン（打順のある選手）が今どこを守っているか。だれもいない守備位置は目立たせる
+  var used = {};
+  T.players.forEach(function(q){ if(q.order && q.pos && q.id !== p.id) used[String(q.pos)] = q; });
+  var nFree = 0;
+  POS.forEach(function(k){ if(k !== 'DH' && !used[k] && p.pos !== k) nFree++; });
+  var h = '<h3>' + esc(p.name || '選手') + ' の守備位置</h3>' +
+    (nFree ? '<div class="pfree-note">緑のところは、まだだれも守っていない守備位置です</div>' : '') +
+    '<div class="grid">';
   POS.forEach(function(k){
-    h += '<button data-setpos="' + k + '" class="' + (p.pos === k ? 'cur' : '') + '">' + POS_S[k] + '</button>';
+    var cls = p.pos === k ? 'cur' : (used[k] ? 'taken' : (k !== 'DH' ? 'free' : ''));
+    var sub = p.pos === k ? '' : used[k] ? esc(String(used[k].name || '').split(/[\s　]+/)[0] || ('#' + (used[k].num || ''))) : (k !== 'DH' ? '空き' : '');
+    h += '<button data-setpos="' + k + '" class="' + cls + '">' + POS_S[k] + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
   });
   h += '</div><button data-setpos="">守備なし</button><button data-close>やめる</button>';
   sheet(h);
@@ -987,7 +1004,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13a';
+var APP_VER = '2026-12-13b';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
