@@ -182,6 +182,40 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;
   100%{ box-shadow:0 0 0 12px rgba(255,255,255,0); filter:brightness(1) }
 }
 @media (prefers-reduced-motion:reduce){ .tap-lit{animation:none} }
+/* ── 画面の大きさに合わせる（パソコン・iPhone 8 など）── */
+/* 横に広い画面では、まん中に寄せて広がりすぎないようにする */
+.ctx,.hist,.body,.foot{width:100%;max-width:980px;margin-left:auto;margin-right:auto}
+/* 数字は丸の大きさに合わせる（丸からはみ出さない） */
+.tens{container-type:inline-size}
+.t10{font-size:clamp(24px,8.6vw,44px)}
+@supports (width:1cqw){ .t10{font-size:min(9cqw,60px)} .t10.kp{font-size:min(5cqw,32px)} }
+/* 下のボタン：低めにして、文字は1行に */
+.fbtn{font-size:clamp(18px,5.2vw,26px);padding:0 4px;min-height:64px;white-space:nowrap;
+  display:flex;align-items:center;justify-content:center;gap:.25em}
+/* たての短い画面（iPhone 8・SE など）：上の部分を小さくして、数字の場所を広く */
+@media (max-height:800px){
+  .hdr-logo{height:46px}
+  .ctx{padding:6px 10px;gap:5px}
+  .ctx-t{font-size:16px}
+  .ctx-s{font-size:20px;margin-top:2px}
+  .pv-n{font-size:clamp(52px,15vw,84px)}
+  .preview{padding:4px 12px}
+  .hist{min-height:48px;padding:5px 10px}
+  .hb-v{font-size:22px}
+  .hist-b{padding:4px 12px}
+  .blk{padding:8px}
+  .blk-name{font-size:20px}
+  .fbtn{min-height:56px}
+  .foot{padding:0 8px 8px;gap:8px}
+}
+/* 横に広い画面（パソコン・タブレットの横向き）：丸を6つずつ並べて、低い画面でも収まるように */
+@media (min-width:700px){
+  .tens{grid-template-columns:repeat(6,1fr)}
+  @supports (width:1cqw){ .t10{font-size:min(6cqw,56px)} .t10.kp{font-size:min(3.4cqw,30px)} }
+}
+@media (min-width:700px) and (max-height:820px){
+  .tens{max-width:max(420px,calc((100vh - 470px) / 2 * 6 + 45px));margin:0 auto}
+}
 </style>
 <script src="/qrcode.js"></script>
 </head>
