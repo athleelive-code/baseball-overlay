@@ -134,6 +134,8 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   transform-origin:0 0;pointer-events:none;background:transparent}
 /* 打順を動かす */
 .row .ord,.row .grip{touch-action:none;cursor:grab}
+/* 長押ししたときに、端末のメニュー（コピー・右クリックのメニューなど）や文字えらびが出ないようにする */
+.list,.list *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .row .grip{flex:none;width:2.6em;padding:0;font-size:1.15em;color:#6e7681}
 .row.hold{outline:2px solid #3fdc6a;outline-offset:2px;border-radius:.5em}
 .row.holding .ord,.row.holding .grip{background:#1d3b25}
@@ -958,6 +960,13 @@ function dragTarget(x, y){
 }
 // 押したまま0.5秒で「つかむ」。つかんでから動かす → 打順を動かす／動かさずに離す → 選手交代
 var HOLD_MS = 500;
+// 長押しで出る端末のメニューを止める（選手の一覧の上だけ）
+document.addEventListener('contextmenu', function(ev){
+  if(ev.target.closest && ev.target.closest('.list, [data-drag]')) ev.preventDefault();
+});
+document.addEventListener('selectstart', function(ev){
+  if(ev.target.closest && ev.target.closest('.list')) ev.preventDefault();
+});
 document.addEventListener('pointerdown', function(ev){
   var h = ev.target.closest ? ev.target.closest('[data-drag]') : null;
   if(!h) return;
@@ -1066,7 +1075,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13c';
+var APP_VER = '2026-12-13d';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
