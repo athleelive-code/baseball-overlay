@@ -627,6 +627,7 @@ function canAir(){
 }
 // 試合に入っていないときは、配信には出さず、このアプリのプレビューにだけ出す（練習や確認用）
 var PV_LOCAL = false;
+var AUTO_KEY = '';   // 「名前を自動」で最後に合わせた打席
 function pvLocal(msg){
   var f = g('pvf');
   try{ f.contentWindow.postMessage({_ltLocal:true, msg:msg}, location.origin); }catch(e){}
@@ -780,6 +781,18 @@ function connect(){
         // 試合から外れたら、出しているものは消しておく
         if(!side){ LT_ON = ''; LU_ON = false; }
         SIDE = side;
+      }
+      // かんたんスコアの「名前を自動」で、打席が変わって名前が出たときは、
+      // こちらの ▶／■ もその選手に合わせる（打席が変わったときだけ。■ で消したあとは次の打者まで出さない）
+      if(SIDE && d.an && d.an[SIDE] && d.bo && d.ltOn !== false && (d.top !== false ? 'away' : 'home') === SIDE){
+        var n = Number(d.bo[SIDE]) || 1, key = d.inn + '|' + (d.top !== false) + '|' + n;
+        if(key !== AUTO_KEY){
+          AUTO_KEY = key;
+          var hit = null;
+          T.players.forEach(function(p){ if(Number(p.order) === n) hit = p; });
+          LT_ON = hit ? hit.id : '';
+          clearTimeout(LT_TIMER);
+        }
       }
       paint();
       return;
@@ -974,7 +987,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-12b';
+var APP_VER = '2026-12-13a';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
