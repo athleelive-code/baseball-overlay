@@ -370,6 +370,9 @@ const LAST_STATE_TTL = 12 * 60 * 60 * 1000;
 let lastAdCfg = null;
 let lastAdCfgAt = 0;
 let lastTeamCfg = null;
+// 守っているチームのバッテリー（チーム用アプリが投手・捕手を入れたときに送る）。
+// あとからつないだ配信画面にも出せるように、先攻・後攻ごとに最後のものを預かる
+const lastBattery = { away: null, home: null };
 // ── 大会の参加チームと、チーム用アプリ（/team/?id=…）で登録した選手 ──────────
 // 大会の前から登録しておけるように、ファイルにも書いて残す（サーバーが起き直しても戻せる）。
 // ファイルが消える環境でも、かんたんスコアとスタッフのスマホが持っている分を送り直すので戻る。
@@ -471,6 +474,8 @@ wss.on('connection', (ws, req) => {
   }
   if (lastAdCfg)   ws.send(lastAdCfg);
   if (lastTeamCfg) ws.send(lastTeamCfg);
+  if (lastBattery.away) ws.send(lastBattery.away);
+  if (lastBattery.home) ws.send(lastBattery.home);
   const t0 = teamsFor(ws);
   if (t0) ws.send(t0);
 
@@ -489,6 +494,7 @@ wss.on('connection', (ws, req) => {
       if (!lastAdCfg || at >= lastAdCfgAt) { lastAdCfg = text; lastAdCfgAt = at; }
     }
     if (d && d._teamcfg) lastTeamCfg = text;
+    if (d && d._battery && (d.team === 'away' || d.team === 'home')) lastBattery[d.team] = text;
     // 問い合わせには、預かっているものをその場で返す。
     // （設定した端末が閉じていても届くようにする。中継もそのまま続ける）
     if (d && d._req === 'adcfg'   && lastAdCfg)   ws.send(lastAdCfg);
