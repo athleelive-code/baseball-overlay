@@ -213,6 +213,10 @@ button:active{background:#30363d}
 .reglist{display:flex;flex-direction:column;gap:var(--gap)}
 .reg{display:flex;align-items:center;gap:var(--gap)}
 .reg .n{flex:1;min-width:0;font-size:.85em;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* チーム名を押すと名前を直せる（URLは変わらない） */
+.reg button.n{text-align:left;padding:.3em .5em;font-size:.85em;min-height:var(--tap);display:flex;align-items:center;gap:.4em}
+.reg button.n .pen{flex:none;margin-left:auto;color:#8b949e;font-weight:400}
+.reg button.n .nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reg button{flex:none;font-size:.72em;padding:.3em .5em}
 .reg .del{color:#f85149}
 .reg .rlogo{min-width:var(--tap);display:flex;align-items:center;justify-content:center}
@@ -1286,11 +1290,27 @@ function regAdd(){
   regChanged();
   toast(name + ' を追加しました');
 }
+// チーム名を直す。印（URL）はそのままなので、チームに送ったURLはそのまま使える
+function regRename(id){
+  var t = regById(id); if(!t) return;
+  var nm = prompt('新しいチーム名を入れてください\n（URLは変わりません）', t.name);
+  if(nm === null) return;
+  nm = nm.trim();
+  if(!nm){ toast('チーム名を入れてください'); return; }
+  if(nm === t.name) return;
+  if(REG.list.some(function(o){ return o.id !== id && o.name === nm; })){ toast('同じ名前のチームがあります'); return; }
+  t.name = nm;
+  // 今の試合に出ているチームなら、スコア表のチーム名も変える
+  if(S.aid === id) S.aab = nm;
+  if(S.hid === id) S.hnm = nm;
+  regChanged(); commit();
+  toast('チーム名を「' + nm + '」にしました');
+}
 function esc(t){ return String(t).replace(/[&<>"']/g, function(m){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]; }); }
 function paintShare(){
   g('reg-list').innerHTML = REG.list.length ? REG.list.map(function(t){
-    return '<div class="reg"><span class="n">' + esc(t.name) + '</span>' +
+    return '<div class="reg"><button class="n" data-rren="' + t.id + '" aria-label="チーム名を直す"><span class="nt">' + esc(t.name) + '</span><span class="pen">✎</span></button>' +
       '<button data-rcopy="' + t.id + '">URLコピー</button>' +
       '<button data-rqr="' + t.id + '">QR</button>' +
       '<button class="rlogo" data-rlogo="' + t.id + '">' + (t.logo ? '<img src="' + t.logo + '" alt="">' : 'ロゴ') + '</button>' +
@@ -1361,6 +1381,7 @@ g('reg-list').addEventListener('click', function(ev){
   if((id = b.getAttribute('data-rcopy'))) copyText(teamUrl(id));
   else if((id = b.getAttribute('data-rqr'))) showTeamQr(id);
   else if((id = b.getAttribute('data-rlogo'))) pickLogo(id);
+  else if((id = b.getAttribute('data-rren'))) regRename(id);
   else if((id = b.getAttribute('data-rdel'))){
     var t = regById(id);
     if(!t || !confirm(t.name + ' を一覧から消しますか？\nこのチームのURLは使えなくなります。')) return;
@@ -1569,7 +1590,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13c';
+var APP_VER = '2026-12-13d';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
