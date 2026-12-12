@@ -591,7 +591,7 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .sb-logo{height:58px;width:58px;object-fit:contain}
 .sb-bar{width:7px;height:34px;background:var(--ac)}
 .sb-side.h .sb-bar{background:var(--hc)}
-.sb-tn{color:#fff;font-size:34px;font-weight:900;letter-spacing:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+.sb-tn{color:#fff;font-size:34px;font-weight:900;letter-spacing:2px;white-space:nowrap;overflow:hidden;flex:0 1 auto;min-width:0}
 .sb-num{display:inline-block;min-width:60px;text-align:center;color:#e8c766;font-size:52px;font-weight:900;
   font-variant-numeric:tabular-nums;margin:0 40px 0 auto;transform-origin:50% 70%}
 .sb-side.h .sb-num{margin:0 auto 0 40px}
@@ -1450,7 +1450,7 @@ function _ovScore(team, n){
   var aN=st.aab||'先攻', hN=st.hnm||'後攻';
   var aT=Number(g('ov-score-away') ? g('ov-score-away').textContent : 0)||0;
   var hT=Number(g('ov-score-home') ? g('ov-score-home').textContent : 0)||0;
-  var innTx=(st.inn||1)+'回'+(st.top!==false?'表':'裏');
+  var innTx=(_lang()==='en') ? ((st.top!==false?'TOP ':'BOT ')+(st.inn||1)) : ((st.inn||1)+'回'+(st.top!==false?'表':'裏'));
   var old=g('ov-run'); if(old&&old.parentNode) old.parentNode.removeChild(old);
   var t=document.createElement('div');
   t.id='ov-run'; t.className='ov-run';
@@ -1465,7 +1465,7 @@ function _ovScore(team, n){
   var sa=t.querySelector('.sb-side.a'), sh=t.querySelector('.sb-side.h');
   [[sa,aN,L.away,aT,'away'],[sh,hN,L.home,hT,'home']].forEach(function(x){
     x[0].querySelector('.sb-tn').textContent=x[1];
-    var im=x[0].querySelector('.sb-logo'); if(x[2]) im.src=x[2]; else im.style.visibility='hidden';
+    var im=x[0].querySelector('.sb-logo'); if(x[2]) im.src=x[2]; else im.style.display='none';   // ロゴがないときは場所もあけて、チーム名を広く
     var num=x[0].querySelector('.sb-num');
     num.textContent = x[4]===team ? (x[3]-n) : x[3];   // はじめは「入る前」の点
     if(x[4]===team){
@@ -1475,6 +1475,11 @@ function _ovScore(team, n){
   });
   t.querySelector('.sb-inn').textContent=innTx;
   document.body.appendChild(t);
+  // チーム名が長いときは、切らずに文字を小さくして全部出す（34px → いちばん小さくて18px）
+  t.querySelectorAll('.sb-tn').forEach(function(el){
+    var fs=34;
+    while(fs>18 && el.scrollWidth>el.clientWidth+1){ fs-=1; el.style.fontSize=fs+'px'; el.style.letterSpacing=(fs<28?'0':'1px'); }
+  });
   setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 5200);
   _ovScoreExpand(team, st.inn||1);
   // 帯が右下の打者の枠と重なるので、帯が出ているあいだだけ打者の枠を薄く消しておく
