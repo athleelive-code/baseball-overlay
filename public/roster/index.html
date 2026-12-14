@@ -552,6 +552,7 @@ body.locked .row{cursor:default}
     <span class="ws-label" id="ws-label">接続中…</span>
     <button class="btn" onclick="pcReqSync()">↻ 同期</button>
     <button class="btn" onclick="openSettings()">⚙ 設定</button>
+    <button class="btn" onclick="tpOpen()">👥 選手登録・名前出し</button>
     <button class="btn btn-save" onclick="exportJSON()">⬇ JSON書出</button>
     <label class="btn btn-load" style="margin:0">⬆ JSON読込
       <input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
@@ -1262,6 +1263,100 @@ body.locked .row{cursor:default}
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- ── 選手登録・名前出し（チーム用アプリをこの画面の中で使う）────────────────────
+     かんたんスコアの「大会の参加チーム」に入れたチームの、チーム用アプリ（/team/）を
+     先攻・後攻の2つ並べて開く。登録した選手はサーバーに預けられ、かんたんスコア・
+     各チームのスマホと同じ名簿になる（ここで直しても、スマホで直しても同じものが変わる）-->
+<style>
+#tp{position:fixed;inset:0;z-index:950;background:#0d1117;display:none;flex-direction:column}
+#tp.on{display:flex}
+.tp-bar{display:flex;align-items:center;gap:16px;padding:10px 16px;background:#161b22;border-bottom:1px solid #30363d;flex-wrap:wrap}
+.tp-title{font-size:18px;font-weight:800;color:#e6edf3;margin-right:auto}
+.tp-note{font-size:13px;color:#8b949e;flex-basis:100%}
+.tp-bar button{min-height:48px;min-width:48px;padding:0 18px;font-size:16px;font-weight:700;border-radius:8px;
+  border:1px solid #30363d;background:#21262d;color:#e6edf3;cursor:pointer}
+.tp-cols{flex:1;min-height:0;display:flex;gap:16px;padding:12px 16px 16px}
+.tp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tp-hd{display:flex;align-items:center;gap:8px}
+.tp-side{flex:none;font-size:15px;font-weight:900;color:#111;background:#f5c518;border-radius:6px;padding:4px 10px}
+.tp-hd select{flex:1;min-width:0;min-height:48px;font-size:16px;font-weight:700;border-radius:8px;
+  border:1px solid #30363d;background:#0d1117;color:#e6edf3;padding:0 10px}
+.tp-col iframe{flex:1;width:100%;border:1px solid #30363d;border-radius:10px;background:#0d1117}
+.tp-empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
+  border:1px dashed #30363d;border-radius:10px;color:#8b949e;font-size:15px;line-height:1.7}
+</style>
+<div id="tp">
+  <div class="tp-bar">
+    <div class="tp-title">👥 選手登録・名前出し</div>
+    <button onclick="tpClose()">✕ 閉じる</button>
+    <div class="tp-note">チームのスマホと同じ画面です。ここで選手を登録・直すと、そのチームのスマホとかんたんスコアにもすぐ届きます。
+      チームは、かんたんスコアの「チーム・URL」→「大会の参加チーム」に入れたものから選べます。この試合の先攻・後攻が決まっていれば、最初から選ばれています。</div>
+  </div>
+  <div class="tp-cols">
+    <div class="tp-col"><div class="tp-hd"><span class="tp-side">先攻</span><select id="tp-sel-away" onchange="tpPick('away', this.value)"></select></div><div id="tp-box-away" class="tp-empty"></div></div>
+    <div class="tp-col"><div class="tp-hd"><span class="tp-side">後攻</span><select id="tp-sel-home" onchange="tpPick('home', this.value)"></select></div><div id="tp-box-home" class="tp-empty"></div></div>
+  </div>
+</div>
+<script>
+// 大会の参加チームと、この試合の先攻・後攻を知るために、かんたんスコアと同じ形でつなぐ（こちらからは何も送らない）
+var TP = {ws:null, list:[], aid:'', hid:'', aab:'', hnm:'', pick:{away:'', home:''}, picked:{away:false, home:false}};
+function tpConnect(){
+  if(TP.ws && TP.ws.readyState <= 1) return;
+  try{ TP.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?simple=1'); }
+  catch(e){ return; }
+  TP.ws.onmessage = function(ev){
+    var d = null; try{ d = JSON.parse(ev.data); }catch(e){ return; }
+    if(!d) return;
+    if(d._teams && Array.isArray(d.list)){ TP.list = d.list.filter(function(t){ return t && t.id; }); tpPaint(); return; }
+    if(d._ctl === true){
+      TP.aid = d.aid || ''; TP.hid = d.hid || ''; TP.aab = d.aab || ''; TP.hnm = d.hnm || '';
+      tpPaint();
+    }
+  };
+  TP.ws.onopen = function(){ try{ TP.ws.send(JSON.stringify({_req:'teams'})); TP.ws.send(JSON.stringify({_req:'state'})); }catch(e){} };
+  TP.ws.onclose = function(){ if(document.getElementById('tp').classList.contains('on')) setTimeout(tpConnect, 2000); };
+}
+// その側に出すチーム：自分で選んだもの → この試合のチーム → チーム名が同じもの（通常版のコントローラーのとき）
+function tpTeamFor(side){
+  if(TP.picked[side]) return TP.pick[side];
+  var id = side === 'away' ? TP.aid : TP.hid, nm = side === 'away' ? TP.aab : TP.hnm;
+  if(id && TP.list.some(function(t){ return t.id === id; })) return id;
+  var byName = TP.list.filter(function(t){ return t.name && t.name === nm; })[0];
+  return byName ? byName.id : '';
+}
+function tpPaint(){
+  ['away','home'].forEach(function(side){
+    var sel = document.getElementById('tp-sel-' + side), box = document.getElementById('tp-box-' + side);
+    var cur = tpTeamFor(side);
+    sel.innerHTML = '<option value="">（チームを選ぶ）</option>' + TP.list.map(function(t){
+      var o = document.createElement('option'); o.value = t.id; o.textContent = t.name || '（名前なし）';
+      return o.outerHTML;
+    }).join('');
+    sel.value = cur || '';
+    if(!TP.list.length){
+      box.className = 'tp-empty'; box.innerHTML = '';
+      box.textContent = 'まだ大会の参加チームがありません。かんたんスコアの「チーム・URL」→「大会の参加チーム」でチームを追加してください。';
+      return;
+    }
+    if(!cur){
+      box.className = 'tp-empty'; box.innerHTML = '';
+      box.textContent = '上の一覧からチームを選んでください。';
+      return;
+    }
+    var src = '/team/?id=' + encodeURIComponent(cur);
+    var fr = box.querySelector('iframe');
+    if(fr && fr.getAttribute('data-id') === cur) return;   // 同じチームなら開き直さない（入力中のものを消さない）
+    box.className = 'tp-col'; box.style.flex = '1'; box.style.display = 'flex'; box.innerHTML = '';
+    fr = document.createElement('iframe');
+    fr.src = src; fr.setAttribute('data-id', cur); fr.title = side === 'away' ? '先攻のチーム' : '後攻のチーム';
+    box.appendChild(fr);
+  });
+}
+function tpPick(side, id){ TP.pick[side] = id; TP.picked[side] = !!id; tpPaint(); }
+function tpOpen(){ document.getElementById('tp').classList.add('on'); tpConnect(); tpPaint(); }
+function tpClose(){ document.getElementById('tp').classList.remove('on'); }
+</script>
 
 <script>
 // ── データ ────────────────────────────────────────────────────────────────
