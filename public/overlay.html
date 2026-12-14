@@ -399,6 +399,35 @@ body.cooling .ov-bat-wrap{ opacity:0; pointer-events:none; transition:opacity .4
   background:rgba(255,255,255,.14);color:rgba(255,255,255,.82);white-space:nowrap;flex-shrink:0}
 .ov-b-hist .h.reach{background:rgba(245,197,24,.92);color:#1a1400}
 
+/* ── 3アウトチェンジの演出（かんたんスコア）──────────────────────────
+   スコア表の下にするっと伸びて、①アスリーライブのCM ②「この回はこの3人から」と次の3人を1人ずつ
+   ③閉じて先頭バッターの名前へ、の順に進む。次の打者の1球目が入ったら途中でもすぐ閉じる */
+.ov-chg{max-height:0;overflow:hidden;transition:max-height .55s cubic-bezier(.2,.8,.2,1);border-top:0 solid #c8102e}
+.ov-chg.on{max-height:320px;border-top-width:3px}
+.chg-hd{display:flex;align-items:baseline;gap:14px;padding:6px 14px;background:#c8102e;white-space:nowrap}
+.chg-t{font-size:30px;font-weight:900;color:#fff;letter-spacing:4px;line-height:1.1}
+.chg-s{font-size:22px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis}
+.chg-cm{display:none;flex-direction:column;align-items:flex-start;gap:6px;background:#fff;padding:12px 16px 14px}
+.chg-cm img{height:40px;width:auto;display:block}
+.chg-cp{font-size:22px;font-weight:800;color:#111;line-height:1.3;min-height:1.3em}
+.chg-cp.in{animation:chgCp .5s cubic-bezier(.2,.8,.2,1) both}
+.ov-chg.cm .chg-cm{display:flex}
+.ov-chg.cm .chg-cm img{animation:chgLogo .7s .25s cubic-bezier(.2,1.3,.4,1) both}
+.chg-nx{display:none;padding:8px 14px 12px;background:rgba(8,12,24,.92)}
+.ov-chg.nx .chg-nx{display:block}
+.chg-nxt{font-size:20px;font-weight:800;color:#f5c518;letter-spacing:2px;margin-bottom:4px}
+.chg-row{display:flex;align-items:center;gap:12px;padding:4px 0;white-space:nowrap;opacity:0}
+.chg-row.in{animation:chgRow .45s cubic-bezier(.2,1.2,.4,1) both}
+.chg-o{flex:none;width:44px;height:36px;border-radius:6px;background:#c8102e;color:#fff;font-size:22px;font-weight:900;
+  display:flex;align-items:center;justify-content:center}
+.chg-n{font-size:30px;font-weight:900;color:#fff;letter-spacing:1px}
+.chg-p{font-size:20px;font-weight:800;color:rgba(255,255,255,.75)}
+.chg-g{font-size:20px;font-weight:900;color:#f5c518}
+.chg-p:empty,.chg-g:empty{display:none}
+@keyframes chgCp{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
+@keyframes chgLogo{0%{opacity:0;transform:scale(.7)}100%{opacity:1;transform:none}}
+@keyframes chgRow{0%{opacity:0;transform:translateX(-30px)}100%{opacity:1;transform:none}}
+
 /* ── 選手の名前（チーム用アプリから）──────────────────────────────────
    位置（右下・左下・まん中下）・大きさ・高さは、かんたんスコアの設定（_ctl の ltPos / ltSize / ltLift）で変わる。
    外側（.ov-ltw）で位置と大きさを決め、内側（.ov-lt）で出入りのアニメーションをする。
@@ -411,7 +440,7 @@ body.cooling .ov-bat-wrap{ opacity:0; pointer-events:none; transition:opacity .4
 body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px))}
 .ov-lt{position:relative;display:flex;align-items:stretch;
   min-width:560px;max-width:calc((100vw - 40px) / var(--lt-size,1));
-  background:rgba(8,12,24,.88);border:1px solid rgba(255,255,255,.15);border-radius:8px;overflow:hidden;
+  background:rgba(8,12,24,.78);border:1px solid rgba(255,255,255,.15);border-radius:8px;overflow:hidden;
   padding-left:8px;visibility:hidden}
 /* 右下に出すときも、色の帯は左はしに置く */
 /* チームの色の帯（ふだんは端の細い帯。出るときに横いっぱいに伸びてから戻る）*/
@@ -449,6 +478,9 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .lt-nmw{min-width:0;display:flex;flex-direction:column}
 .lt-ym{font-size:18px;font-weight:700;color:rgba(255,255,255,.7);letter-spacing:2px;line-height:1.2}
 .lt-ym:empty{display:none}
+/* 学年（名前の横に「3年」）*/
+.lt-gr{flex:none;font-size:30px;font-weight:900;color:#f5c518;line-height:1;margin-bottom:8px;letter-spacing:1px}
+.lt-gr:empty{display:none}
 .lt-nm{font-size:54px;font-weight:900;color:#fff;line-height:1.05;white-space:nowrap;letter-spacing:2px;overflow:hidden}
 /* 背番号：名前のうしろに、数字を四角でかこんで出す（#は付けない） */
 .lt-num,.sbt-no,.bt-no,.lu-no,.df-p .no,.nbox{display:inline-flex;align-items:center;justify-content:center;flex:none;
@@ -535,8 +567,10 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
    出るときは枠 → 球場 → 投手から右翼手の順に名前がぽんぽんと現れる */
 .ov-df{position:fixed;left:50%;top:50%;z-index:46;width:820px;
   transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:opacity .35s,transform .45s;
-  background:rgba(8,12,24,.9);border:1px solid rgba(255,255,255,.15);border-top:8px solid var(--lt-col,#c8102e);
+  background:rgba(8,12,24,.3);border:1px solid rgba(255,255,255,.15);border-top:8px solid var(--lt-col,#c8102e);
   border-radius:10px;padding:16px 24px 18px}
+/* 守備位置：球場の絵とまわりの枠は薄くして、後ろの選手が見えるようにする（名前の札はしっかり見せる）*/
+.df-hd{background:rgba(8,12,24,.8);border-radius:8px;padding:6px 14px;width:fit-content}
 .ov-df.on{opacity:1;transform:translate(-50%,-50%)}
 .df-hd{display:flex;align-items:center;gap:16px;margin-bottom:6px}
 .df-hd img{height:60px;width:auto;max-width:110px;object-fit:contain}
@@ -544,7 +578,7 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .df-tn{font-size:34px;font-weight:900;color:#fff;line-height:1.15}
 .df-cap{font-size:17px;font-weight:700;color:#f5c518;letter-spacing:3px}
 .df-field{position:relative;width:772px;height:540px}
-.df-field svg{position:absolute;left:0;top:0;width:772px;height:520px}
+.df-field svg{position:absolute;left:0;top:0;width:772px;height:520px;opacity:.3}
 .df-p{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;
   background:rgba(8,12,24,.88);border:2px solid var(--lt-col,#c8102e);border-radius:24px;padding:3px 14px 3px 4px}
 .df-p .ps{flex:none;width:34px;height:34px;border-radius:50%;background:var(--lt-col,#c8102e);color:#fff;
@@ -553,7 +587,7 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .df-p .no{font-size:20px;font-weight:800;color:rgba(255,255,255,.7)}
 .ov-df.on .df-field svg{animation:dfField .5s .15s ease-out both}
 .ov-df.on .df-p{animation:dfPop .42s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(.45s + var(--i,0) * .08s)}
-@keyframes dfField{0%{opacity:0;transform:scale(.94)}100%{opacity:1;transform:none}}
+@keyframes dfField{0%{opacity:0;transform:scale(.94)}100%{opacity:.3;transform:none}}
 @keyframes dfPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 /* スタメンは1番から順に、上からさーっと流れるように出す（1人 0.09秒ずつ遅らせる） */
 .ov-lu.on .lu-hd{animation:luHd .45s cubic-bezier(.2,.8,.2,1) both}
@@ -743,6 +777,19 @@ if(/[?&]lt=1/.test(location.search)){
     </div>
   </div>
 
+  <!-- 3アウトチェンジの演出（かんたんスコア）：スコア表の下に伸びる。CM → 次の3人 → 先頭バッターの名前へ -->
+  <div class="ov-chg" id="ov-chg">
+    <div class="chg-hd"><span class="chg-t" id="chg-t">CHANGE</span><span class="chg-s" id="chg-s"></span></div>
+    <div class="chg-cm" id="chg-cm">
+      <img src="/athlee-logo.jpg" alt="AthleeLive">
+      <div class="chg-cp" id="chg-cp"></div>
+    </div>
+    <div class="chg-nx" id="chg-nx">
+      <div class="chg-nxt" id="chg-nxt">この回は この3人から</div>
+      <div class="chg-rows" id="chg-rows"></div>
+    </div>
+  </div>
+
   <!-- 守備配置（左上スコアから下に延びる） -->
   <div class="ov-def-panel" id="ov-def-panel">
     <div class="ov-def-hdr"><span id="ov-def-label">守備配置</span></div>
@@ -822,7 +869,7 @@ if(/[?&]lt=1/.test(location.search)){
   <div class="lt-body">
     <div class="lt-top"><span class="lt-team" id="lt-team"></span><span class="lt-role" id="lt-role"></span></div>
     <div class="lt-main"><span class="lt-nmw"><span class="lt-ym" id="lt-ym"></span><span class="lt-nm" id="lt-nm"></span></span>
-      <span class="lt-num" id="lt-num"></span></div>
+      <span class="lt-gr" id="lt-gr"></span><span class="lt-num" id="lt-num"></span></div>
   </div>
 </div></div>
 
@@ -1054,6 +1101,7 @@ function applyState(s){
     if(_ltShownTeam && (s.ltOn===false || (changed && s.ltAtk!==false))) applyLowerThird({on:false});
     if(s.ltOn===false){ var lu=g('ov-lu'); if(lu) lu.classList.remove('on'); var df=g('ov-df'); if(df) df.classList.remove('on'); }
   })();
+  _chgCheck(_ltState, s);
   _ltState=s;   // 選手の名前・スタメンを出すときのチーム名・色に使う
   _sbtPaint(); _langPaint();
   _ordPaint(s);
@@ -1654,9 +1702,81 @@ function applyBattery(d){
   if(_ltCurTeam && _ltCurTeam!==d.team) _btPaint(d.team, true);
   _sbtPaint();
 }
+// ── 3アウトチェンジの演出（かんたんスコア）─────────────────────────────
+// CMの文（順に切りかわる）。ここを書きかえると、CMの文が変わる
+var CHG_CM = [
+  'アマチュアスポーツの試合を ライブ配信',
+  '学童・中学・社会人野球の配信をしています',
+  '配信のご依頼・ご相談は お気軽にどうぞ'
+];
+var CHG_NEXT_SEC = 8;    // 次の3人を出しておく秒数
+var _chg = {run:false, timers:[]};
+function _chgClear(){ _chg.timers.forEach(clearTimeout); _chg.timers=[]; }
+function _chgAt(ms, fn){ _chg.timers.push(setTimeout(fn, ms)); }
+// 回の進み具合を数にする（1回表=2, 1回裏=3, 2回表=4 …）
+function _halfNo(s){ return (Number(s.inn)||1)*2 + (s.top!==false ? 0 : 1); }
+function _chgCheck(prev, s){
+  if(!s._simple || !prev) return;
+  var a=_halfNo(prev), b=_halfNo(s);
+  var fresh = !s.b && !s.s && !s.o && !(s.r && (s.r[1]||s.r[2]||s.r[3]));
+  if(b===a+1 && fresh && s.chgOn!==false && !(s.gameEnd && s.gameEnd.on) && prev.gameId===s.gameId){ _chgStart(s); return; }
+  // 演出中に、次の打者の1球目が入った・回が戻った・試合が終わった → すぐ閉じて先頭バッターへ
+  if(_chg.run && (b!==a || !fresh || s.chgOn===false || (s.gameEnd && s.gameEnd.on))) _chgEnd(true);   // 名前はこのあと新しい状態で出す
+}
+function _chgEnd(noPaint){
+  _chgClear();
+  var el=g('ov-chg'); if(el) el.classList.remove('on');
+  var was=_chg.run;
+  _chg.run=false;
+  if(was){ _ordKey=''; if(!noPaint && _ltState) _ordPaint(_ltState); }
+  if(el) _chg.timers.push(setTimeout(function(){ if(!_chg.run) el.classList.remove('cm','nx'); }, 600));
+}
+function _chgStart(s){
+  var el=g('ov-chg'); if(!el) return;
+  _chgClear();
+  _chg.run=true;
+  // 前の回のバッターの名前は引っ込める（先頭バッターは演出のあとに出す）
+  if(_ltShownTeam) applyLowerThird({on:false});
+  var en=_lang()==='en', side=s.top!==false ? 'away' : 'home';
+  var tn=(side==='away'?s.aab:s.hnm)||'';
+  set('chg-t', en ? 'CHANGE' : 'チェンジ');
+  set('chg-s', en ? (s.top!==false?'TOP ':'BOTTOM ')+s.inn+(tn?' · '+tn:'') : s.inn+'回'+(s.top!==false?'表':'裏')+(tn?'　'+tn+'の攻撃':''));
+  // ① CM
+  el.classList.remove('nx'); el.classList.add('cm');
+  void el.offsetWidth; el.classList.add('on');
+  var sec=Math.max(5, Math.min(60, Number(s.chgSec)||15));
+  var cp=g('chg-cp'), step=sec*1000/CHG_CM.length;
+  CHG_CM.forEach(function(t, i){
+    _chgAt(i*step, function(){ cp.textContent=t; cp.classList.remove('in'); void cp.offsetWidth; cp.classList.add('in'); });
+  });
+  // ② 次の3人（打順を出す設定のチームだけ）
+  var list = s.bat3 && s.bat3[side];
+  var on = list && list.length && ((s.oo && s.oo[side]) || (s.an && s.an[side])) && s.ltOn!==false;
+  if(!on){ _chgAt(sec*1000, _chgEnd); return; }
+  _chgAt(sec*1000, function(){
+    set('chg-nxt', en ? 'NEXT UP' : 'この回は この3人から');
+    var box=g('chg-rows'); box.innerHTML='';
+    list.forEach(function(p){
+      var row=document.createElement('div'); row.className='chg-row';
+      var nm = p.name || (en ? _ordE(p.order) : p.order+'番');
+      [['chg-o', p.order], ['chg-n', nm], ['chg-p', p.name ? _posS(p.pos) : ''], ['chg-g', p.gr ? (en ? 'Gr.'+p.gr : p.gr+'年') : '']].forEach(function(c){
+        var sp=document.createElement('span'); sp.className=c[0]; sp.textContent=c[1]; row.appendChild(sp);
+      });
+      box.appendChild(row);
+    });
+    el.classList.remove('cm'); el.classList.add('nx');
+    // タン・タン・タンと1人ずつ
+    Array.prototype.forEach.call(box.children, function(row, i){
+      _chgAt(300 + i*600, function(){ row.classList.add('in'); });
+    });
+    _chgAt(CHG_NEXT_SEC*1000, _chgEnd);
+  });
+}
+
 // 名前のないチームは打順だけ出す（かんたんスコアの設定）。打席が変わるたびに出し直す
 var _ordKey='';
 function _ordPaint(s){
+  if(_chg.run) return;   // チェンジの演出中は、先頭バッターの名前を出すのを待つ
   var side = s.top!==false ? 'away' : 'home';
   var auto = s.an && s.an[side];
   var on = ((s.oo && s.oo[side]) || auto) && s.ltOn!==false && s.bo;
@@ -1668,7 +1788,7 @@ function _ordPaint(s){
   if(key===_ordKey) return;
   _ordKey = key;
   var tn = (side==='away'?s.aab:s.hnm)||'';
-  if(bp) applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:tn, p:{num:bp.num, name:bp.name, yomi:bp.yomi, pos:bp.pos, order:bp.order}});
+  if(bp) applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:tn, p:{num:bp.num, name:bp.name, yomi:bp.yomi, pos:bp.pos, order:bp.order, gr:bp.gr||""}});
   else applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:tn, p:{order:n, ordOnly:true}});
 }
 // スコア表のダイヤモンドの右に、いま守っているチームのバッテリーを出す（かんたんスコアのとき）
@@ -1775,8 +1895,9 @@ function _ltFill(el, d){
     set('lt-num', p.num || '');
     set('lt-ym', _en ? _romaji(p.yomi) : (p.yomi||''));
     set('lt-nm', p.name||'');
+    set('lt-gr', p.gr ? (_en ? 'Gr.'+p.gr : p.gr+'年') : '');
     // 打順だけ（名前のないチーム）：大きい文字で「3番」、上の段は「バッター」
-    if(p.ordOnly){ set('lt-role', _en ? 'BATTER' : 'バッター'); set('lt-nm', _en ? _ordE(p.order) : p.order+'番'); }
+    if(p.ordOnly){ set('lt-gr', ''); set('lt-role', _en ? 'BATTER' : 'バッター'); set('lt-nm', _en ? _ordE(p.order) : p.order+'番'); }
     var img=g('lt-logo');
     if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
     // ロゴがあるときはロゴだけ。ないときはチーム名の札を出す

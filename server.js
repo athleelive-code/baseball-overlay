@@ -287,12 +287,13 @@ const SCAN_SCHEMA = {
           mei:      { type: 'string', description: '名前（下の名前）。苗字と区別できなければ空' },
           yomi_sei: { type: 'string', description: '苗字のふりがな（ひらがな。なければ空）' },
           yomi_mei: { type: 'string', description: '名前のふりがな（ひらがな。なければ空）' },
+          grade:    { type: 'string', description: '学年（数字だけ。1〜6。書かれていなければ空）' },
           order:    { type: 'string', description: '打順 1〜9。控えは空' },
           pos:      { type: 'string', description: '守備位置の番号 1〜9 か DH。なければ空' },
           unsure:   { type: 'boolean', description: 'この行に自信のない文字が1つでもあれば true' },
           note:     { type: 'string', description: '自信のない文字や理由（例：「斉」か「斎」か不明）。なければ空' }
         },
-        required: ['num', 'sei', 'mei', 'yomi_sei', 'yomi_mei', 'order', 'pos', 'unsure', 'note'],
+        required: ['num', 'sei', 'mei', 'yomi_sei', 'yomi_mei', 'grade', 'order', 'pos', 'unsure', 'note'],
         additionalProperties: false
       }
     }
@@ -305,6 +306,7 @@ const SCAN_PROMPT =
   '決まり：\n' +
   '・苗字（sei）と名前（mei）は分けて入れる。ふりがなも苗字と名前に分ける\n' +
   '・背番号は数字だけ。打順は先発の9人に1〜9、控えの選手は空\n' +
+  '・学年の欄（「3年」「中3」など）があれば、数字だけを grade に入れる。なければ空\n' +
   '・守備位置は番号にする：投手=1, 捕手=2, 一塁手=3, 二塁手=4, 三塁手=5, 遊撃手=6, 左翼手=7, 中堅手=8, 右翼手=9, 指名打者=DH。' +
   '「投」「捕」「一」「遊」などの略字や、表に書かれた数字もこの番号にする\n' +
   '・人の名前なので、似た形の漢字（斉/斎、崎/﨑、高/髙、沢/澤、辺/邊 など）や、崩れて読みにくい字は推測で決めつけない。' +

@@ -238,7 +238,7 @@ var ID = (location.search.match(/[?&]id=([a-z0-9]{4,24})/) || [])[1] || '';
 var SIDE = '';
 
 // ── 選手の登録（この端末に保存し、サーバー経由でオーバーレイなどにも配る）──
-var T = {at:0, players:[]};   // players: {id, num, name, yomi, pos, order}
+var T = {at:0, players:[]};   // players: {id, num, name, yomi, pos, order, gr（学年。なければ空）}
 var KEY = function(){ return 'athlee-team-id-' + ID; };
 function load(){
   T = {at:0, players:[]};
@@ -473,21 +473,27 @@ function editPlayer(id){
     '<label class="f">背番号<input id="e-num" inputmode="numeric" maxlength="3" value="' + esc(p ? p.num : '') + '"></label>' +
     '<label class="f">名前（苗字と名前の間にスペース）<input id="e-name" maxlength="16" value="' + esc(p ? p.name : '') + '" placeholder="例）山田 太郎"></label>' +
     '<label class="f">ふりがな（なくてもよい）<input id="e-yomi" maxlength="24" value="' + esc(p ? p.yomi : '') + '" placeholder="例）やまだ たろう"></label>' +
+    '<label class="f">学年（数字だけ・なくてもよい）<input id="e-gr" inputmode="numeric" maxlength="1" value="' + esc(p ? (p.gr || '') : '') + '" placeholder="例）3"></label>' +
     '<div class="btns"><button class="add" data-esave="' + (p ? p.id : '') + '">' + (p ? '保存' : '追加') + '</button>' +
     '<button data-close>やめる</button></div>' +
     (p ? '<button class="danger" data-edel="' + p.id + '">この選手を消す</button>' : '');
   sheet(h);
   if(!p) setTimeout(function(){ try{ g('e-num').focus(); }catch(e){} }, 50);
 }
+// 学年：数字1つだけにそろえる（全角・「3年」も受け付ける）。なければ空
+function grOf(t){
+  var m = String(t || '').replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).match(/[1-6]/);
+  return m ? m[0] : '';
+}
 function savePlayer(id){
   var num = g('e-num').value.replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).trim();
-  var name = tidy(g('e-name').value), yomi = tidy(g('e-yomi').value);
+  var name = tidy(g('e-name').value), yomi = tidy(g('e-yomi').value), gr = grOf(g('e-gr').value);
   if(!name && !num){ toast('背番号か名前を入れてください'); return; }
   if(id){
     var p = byId(id);
-    if(p){ p.num = num; p.name = name; p.yomi = yomi; }
+    if(p){ p.num = num; p.name = name; p.yomi = yomi; p.gr = gr; }
   } else {
-    T.players.push({id:newId(), num:num, name:name, yomi:yomi, pos:'', order:0});
+    T.players.push({id:newId(), num:num, name:name, yomi:yomi, pos:'', order:0, gr:gr});
   }
   closeSheet(); changed();
   toast(id ? '保存しました' : '追加しました');
@@ -502,7 +508,7 @@ function delPlayer(id){
 // まとめて追加：1行に1人「背番号 名前 ふりがな」
 function bulk(){
   sheet('<h3>まとめて追加</h3>' +
-    '<div class="note">1行に1人ずつ「背番号 苗字 名前」と書きます（ふりがなは名前のあとに書けます）。<br>例）<br>1 山田 太郎 やまだ たろう<br>10 佐藤 次郎</div>' +
+    '<div class="note">1行に1人ずつ「背番号 苗字 名前」と書きます（ふりがなは名前のあとに、学年は「3年」のように書けます）。<br>例）<br>1 山田 太郎 やまだ たろう 3年<br>10 佐藤 次郎 2年</div>' +
     '<textarea id="e-bulk" rows="8" placeholder="1 山田 太郎"></textarea>' +
     '<div class="btns"><button class="add" data-bulkok>追加する</button><button data-close>やめる</button></div>');
 }
@@ -514,6 +520,9 @@ function bulkOk(){
     if(!line) return;
     var m = line.match(/^#?(\d{1,3})[\s.、,:：]+(.*)$/);
     var num = m ? m[1] : '', rest = (m ? m[2] : line).trim().split(/\s+/);
+    // 「3年」と書いた語は学年として取り出す
+    var gr = '';
+    rest = rest.filter(function(w){ if(/^[1-6]年生?$/.test(w)){ gr = w.charAt(0); return false; } return true; });
     // 後ろに続く、ひらがな・カタカナだけの語はふりがなとみなす（「山田 太郎 やまだ たろう」）。
     // ただし名前が全部かなの選手もいるので、前に漢字などの語が残るときだけ
     var kana = /^[ぁ-んァ-ヶー]+$/, k = rest.length;
@@ -522,7 +531,7 @@ function bulkOk(){
     if(k > 0 && k < rest.length){ yomi = rest.slice(k).join(' '); rest = rest.slice(0, k); }
     var name = rest.join(' ');
     if(!name && !num) return;
-    T.players.push({id:newId(), num:num, name:name, yomi:yomi, pos:'', order:0});
+    T.players.push({id:newId(), num:num, name:name, yomi:yomi, pos:'', order:0, gr:gr});
     n++;
   });
   closeSheet();
@@ -571,7 +580,7 @@ function scanFile(file){
     if(!res.j.players || !res.j.players.length){ toast('選手を見つけられませんでした。明るい場所で、真上から撮ってみてください'); return; }
     SCAN = res.j.players.map(function(p){
       return {num:String(p.num || '').replace(/[^0-9]/g, ''), sei:tidy(p.sei), mei:tidy(p.mei),
-        yomi:tidy([p.yomi_sei, p.yomi_mei].filter(Boolean).join(' ')),
+        yomi:tidy([p.yomi_sei, p.yomi_mei].filter(Boolean).join(' ')), gr:grOf(p.grade),
         order:/^[1-9]$/.test(p.order) ? Number(p.order) : 0,
         pos:POS.indexOf(String(p.pos).toUpperCase()) >= 0 ? String(p.pos).toUpperCase() : '',
         unsure:!!p.unsure, note:tidy(p.note), use:true};
@@ -604,7 +613,8 @@ function scanReview(){
       '<div class="sc-row"><input class="num" inputmode="numeric" maxlength="3" placeholder="背番号" data-sc="' + i + '" data-k="num" value="' + esc(p.num) + '">' +
       '<input class="nm" maxlength="8" placeholder="苗字" data-sc="' + i + '" data-k="sei" value="' + esc(p.sei) + '">' +
       '<input class="nm" maxlength="8" placeholder="名前" data-sc="' + i + '" data-k="mei" value="' + esc(p.mei) + '"></div>' +
-      '<div class="sc-row"><input class="nm" maxlength="24" placeholder="ふりがな（例：やまだ たろう）" data-sc="' + i + '" data-k="yomi" value="' + esc(p.yomi) + '"></div>' +
+      '<div class="sc-row"><input class="nm" maxlength="24" placeholder="ふりがな（例：やまだ たろう）" data-sc="' + i + '" data-k="yomi" value="' + esc(p.yomi) + '">' +
+      '<input class="num" inputmode="numeric" maxlength="1" placeholder="学年" aria-label="学年" data-sc="' + i + '" data-k="gr" value="' + esc(p.gr || '') + '"></div>' +
       '<div class="sc-row"><select data-sc="' + i + '" data-k="order">' + ordOpts(p.order) + '</select>' +
       '<select data-sc="' + i + '" data-k="pos">' + posOpts(p.pos) + '</select>' +
       '<label><input type="checkbox" data-sc="' + i + '" data-k="use"' + (p.use ? ' checked' : '') + '>登録する</label></div>' +
@@ -641,6 +651,7 @@ function scanOk(){
     var same = replace && num ? T.players.filter(function(o){ return o.num === num; })[0] : null;
     var o = same || {id:newId(), num:num, name:'', yomi:'', pos:'', order:0};
     o.num = num; o.name = name; o.yomi = tidy(p.yomi);
+    if(grOf(p.gr) || !same) o.gr = grOf(p.gr);
     if(useOrder){ o.order = p.order || 0; o.pos = p.pos || ''; }
     else if(!same && p.pos) o.pos = p.pos;
     if(same) updated++; else { T.players.push(o); added++; }
@@ -684,7 +695,7 @@ function showPlayer(id){
   if(!SIDE){
     if(!PV_ON){ PV_ON = true; try{ localStorage.setItem('athlee-team-pv', '1'); }catch(e){} pvPaint(); }
     pvLocal({_lt:true, on:true, sec:SEC, tn:teamName(), logo:'',
-      p:{num:p.num, name:airName(p), yomi:airYomi(p), pos:p.pos, order:p.order || 0}});
+      p:{num:p.num, name:airName(p), yomi:airYomi(p), pos:p.pos, order:p.order || 0, gr:p.gr || ''}});
     if(!PV_LOCAL) toast('試合に入っていないので、プレビューにだけ出します（配信には出ません）');
     PV_LOCAL = true;
     LT_ON = id;
@@ -696,7 +707,7 @@ function showPlayer(id){
   PV_LOCAL = false;
   if(!canAir()) return;
   sendRaw({_lt:true, team:SIDE, on:true, sec:SEC, tn:teamName(),
-    p:{num:p.num, name:airName(p), yomi:airYomi(p), pos:p.pos, order:p.order || 0}});
+    p:{num:p.num, name:airName(p), yomi:airYomi(p), pos:p.pos, order:p.order || 0, gr:p.gr || ''}});
   LT_ON = id;
   clearTimeout(LT_TIMER);
   if(SEC > 0) LT_TIMER = setTimeout(function(){ LT_ON = ''; paint(); }, SEC * 1000 + 300);

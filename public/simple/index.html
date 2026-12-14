@@ -372,6 +372,10 @@ button:active{background:#30363d}
     <div class="note">下の「大会の参加チーム」から選ぶと、チーム名が入り、そのチームのアプリで選手を画面に出せるようになります。</div>
     <label class="pick2"><span>先攻</span><select id="sel-away"></select></label>
     <label class="pick2"><span>後攻</span><select id="sel-home"></select></label>
+    <button id="sw-side">⇅ 先攻と後攻を入れ替える</button>
+    <div class="note">チーム名・選手・「打席が変わったら自動で出す」の設定・バッテリーが、チームと一緒にまるごと入れ替わります。
+      チームや選手は前もって入れておき、先攻・後攻が決まったらこのボタンを1回押すだけで大丈夫です。
+      一覧で、もう片方に入っているチームを選んだときも、同じように入れ替わります。</div>
 
     <div class="sh">配信に出す選手の名前</div>
     <div class="note">チームのアプリで「出す」を押したとき、配信画面に出る名前です。
@@ -393,6 +397,19 @@ button:active{background:#30363d}
     </div>
     <div class="note">「攻撃中のチームだけ」のときは、守っているチームのアプリからは名前が出せません。攻守が入れ替わると、出ていた名前は自動で消えます。</div>
     <button id="lt-hide">いま出ている名前を消す</button>
+
+    <div class="sh">3アウトチェンジのときの演出</div>
+    <div class="note">チェンジになったら、スコア表の下にアスリーライブのCMを出し、そのあと「この回はこの3人から」と次の3人を順に出してから、先頭バッターの名前に切りかわります。
+      次の打者の1球目（ボール・ストライク・アウト）を入れると、途中でもすぐ先頭バッターの表示に切りかわります。</div>
+    <div class="nmode">
+      <button id="chg-1" data-chg="1">出す</button>
+      <button id="chg-0" data-chg="0">出さない</button>
+    </div>
+    <div class="nmode">
+      <button data-chgsec="10">CM 10秒</button>
+      <button data-chgsec="15">15秒</button>
+      <button data-chgsec="30">30秒</button>
+    </div>
 
     <div class="sh">打席が変わったら自動で出す</div>
     <div class="note">ボタンを押すたびに「出さない → 打順だけ → 名前を自動」と切りかわります。「打順だけ」は「3番」のように打順だけ、「名前を自動」はチーム用アプリに登録した、その打順の選手の名前を出します（登録がない打順は打順だけ）。打順は、次の打者・三振・アウト・四球で進み、「1つ戻す」で戻ります。ずれたら −／＋ で直してください。</div>
@@ -487,6 +504,8 @@ function newGame(keep){
     an:{away:!!(keep && keep.an && keep.an.away), home:!!(keep && keep.an && keep.an.home)},
     // 選手を登録していないチームのバッテリー（守っているときにスコア表へ出す）。背番号・名前とも空でよい
     btl:(keep && keep.btl) || 'en',
+    // 3アウトチェンジのときの演出（アスリーライブのCM → 次の3人）を配信に出すか・CMの秒数
+    chgOn:!(keep && keep.chgOn === false), chgSec:(keep && keep.chgSec) || 15,
     obt:(keep && keep.obt) || {away:{pn:'',pm:'',cn:'',cm:''}, home:{pn:'',pm:'',cn:'',cm:''}},
     gameId: Date.now()
   };
@@ -676,11 +695,11 @@ function rosterBattery(k){
   return p ? {p:p, c:c} : null;
 }
 // いま打順の選手（名前を自動で出すチームだけ）。チーム用アプリと同じ出し方（苗字だけ・同じ苗字は1文字足す）
-function batAt(k){
+function batAt(k, at){
   if(!S.an || !S.an[k]) return null;
   var id = k === 'away' ? S.aid : S.hid, list = id && ROSTER[id];
   if(!list) return null;
-  var n = (S.bo && S.bo[k]) || 1, p = null;
+  var n = at || (S.bo && S.bo[k]) || 1, p = null;
   list.forEach(function(o){ if(Number(o.order) === n) p = o; });
   if(!p) return null;
   var full = S.nameMode === 'full', nm = splitNm(p.name), y = splitNm(p.yomi), name, yomi;
@@ -691,7 +710,17 @@ function batAt(k){
     name = twin ? nm[0] + nm[1].charAt(0) : nm[0];
     yomi = y.length >= 2 ? y[0] : '';
   }
-  return {num:p.num || '', name:name, yomi:yomi, pos:p.pos || '', order:n};
+  return {num:p.num || '', name:name, yomi:yomi, pos:p.pos || '', order:n, gr:p.gr || ''};
+}
+// チェンジのあとに「この回はこの3人から」と出すための、次の3人（名前がなければ打順だけ）
+function bat3(k){
+  if(!(S.oo && S.oo[k]) && !(S.an && S.an[k])) return null;
+  var n = (S.bo && S.bo[k]) || 1, out = [];
+  for(var i = 0; i < 3; i++){
+    var o = (n - 1 + i) % 9 + 1;
+    out.push(batAt(k, o) || {order:o});
+  }
+  return out;
 }
 function nextBat(){
   boFix();
@@ -908,6 +937,7 @@ function broadcast(){
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
       bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null, btl:S.btl === 'ja' ? 'ja' : 'en',
       an:S.an || {away:false, home:false}, bat:{away:batAt('away'), home:batAt('home')},
+      bat3:{away:bat3('away'), home:bat3('home')}, chgOn:S.chgOn !== false, chgSec:Number(S.chgSec) || 15,
       rbt:{away:rosterBattery('away'), home:rosterBattery('home')},
       asc:S.asc.slice(), hsc:S.hsc.slice(),
       gameId:S.gameId, at:S.at || 0,
@@ -923,7 +953,7 @@ function broadcast(){
   }catch(e){}
 }
 function adoptState(d){
-  ['inn','top','maxInn','b','s','o','aab','hnm','ltPos','ltSize','ltLift','gameId','at'].forEach(function(k){ if(k in d) S[k] = d[k]; });
+  ['inn','top','maxInn','b','s','o','aab','hnm','ltPos','ltSize','ltLift','chgOn','chgSec','gameId','at'].forEach(function(k){ if(k in d) S[k] = d[k]; });
   if(d.r) S.r = {1:!!d.r[1], 2:!!d.r[2], 3:!!d.r[3]};
   if(Array.isArray(d.asc)) S.asc = d.asc.slice();
   if(Array.isArray(d.hsc)) S.hsc = d.hsc.slice();
@@ -1236,7 +1266,7 @@ tap(g('a-reset'),  function(){
   push();
   EDIT = null;
   S = newGame({maxInn:S.maxInn, aab:S.aab, hnm:S.hnm, aid:S.aid, hid:S.hid, nameMode:S.nameMode,
-    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn, oo:S.oo, an:S.an, obt:S.obt, btl:S.btl});
+    ltPos:S.ltPos, ltSize:S.ltSize, ltLift:S.ltLift, ltOn:S.ltOn, ltAtk:S.ltAtk, logoOn:S.logoOn, oo:S.oo, an:S.an, obt:S.obt, btl:S.btl, chgOn:S.chgOn, chgSec:S.chgSec});
   commit();
   toast('リセットしました');
 });
@@ -1324,6 +1354,11 @@ function paintShare(){
   g('btl-en').className = S.btl === 'ja' ? '' : 'on';
   g('logo-1').className = S.logoOn !== false ? 'on' : '';
   g('logo-0').className = S.logoOn === false ? 'on' : '';
+  g('chg-1').className = S.chgOn !== false ? 'on' : '';
+  g('chg-0').className = S.chgOn === false ? 'on' : '';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-chgsec]'), function(b){
+    b.className = Number(b.getAttribute('data-chgsec')) === (Number(S.chgSec) || 15) ? 'on' : '';
+  });
   g('lton-1').className = S.ltOn !== false ? 'on' : '';
   g('lton-0').className = S.ltOn === false ? 'on' : '';
   g('ltatk-1').className = S.ltAtk !== false ? 'on' : '';
@@ -1535,11 +1570,53 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-nm]'), function(b)
     toast(S.nameMode === 'full' ? '配信にフルネームを出します' : '配信には苗字だけを出します');
   });
 });
+// 先攻と後攻を、チームについている設定ごとまるごと入れ替える
+// （先攻・後攻は試合の直前に決まるので、それまでに入れた設定がちぐはぐにならないように）
+function swapSides(){
+  var t;
+  t = S.aid; S.aid = S.hid; S.hid = t;
+  t = S.aab; S.aab = S.hnm; S.hnm = t;
+  ['oo','an','obt','bo'].forEach(function(k){
+    if(!S[k]) return;
+    t = S[k].away; S[k].away = S[k].home; S[k].home = t;
+  });
+}
+tap(g('sw-side'), function(){
+  push();
+  swapSides();
+  rosterReq();
+  commit(); sendTeamCfg(); paintShare();
+  toast('先攻：' + (S.aab || '先攻') + '／後攻：' + (S.hnm || '後攻') + ' にしました');
+});
+// チェンジのときの演出
+Array.prototype.forEach.call(document.querySelectorAll('[data-chg]'), function(b){
+  tap(b, function(){
+    S.chgOn = b.getAttribute('data-chg') === '1';
+    commit(); paintShare();
+    toast(S.chgOn ? 'チェンジのときにCMと次の3人を出します' : 'チェンジのときの演出を出しません');
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-chgsec]'), function(b){
+  tap(b, function(){
+    S.chgSec = Number(b.getAttribute('data-chgsec')) || 15;
+    commit(); paintShare();
+    toast('CMを' + S.chgSec + '秒出します');
+  });
+});
 // この試合の先攻・後攻を一覧から選ぶ（チーム名も入る）
 ['away','home'].forEach(function(side){
   g('sel-' + side).addEventListener('change', function(){
     var id = this.value, t = regById(id);
     push();
+    // もう片方に入っているチームを選んだ → 設定ごと入れ替える
+    var other = side === 'away' ? S.hid : S.aid;
+    if(id && other === id){
+      swapSides();
+      rosterReq();
+      commit(); sendTeamCfg(); paintShare();
+      toast('先攻と後攻を入れ替えました（設定も一緒に）');
+      return;
+    }
     if(side === 'away'){ S.aid = id; if(t) S.aab = t.name; }
     else { S.hid = id; if(t) S.hnm = t.name; }
     rosterReq();
