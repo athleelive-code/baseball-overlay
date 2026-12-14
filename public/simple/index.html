@@ -247,6 +247,9 @@ button:active{background:#30363d}
 .reg button.n .nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reg button{flex:none;font-size:.72em;padding:.3em .5em}
 .reg .del{color:#f85149}
+/* そのチームのアプリを、コピーせずにそのまま開く */
+.reg .ropen{flex:none;display:flex;align-items:center;justify-content:center;min-height:var(--tap);min-width:calc(var(--tap) * 1.3);
+  font-size:.8em;font-weight:900;color:#111;background:#f5c518;border-radius:.5em;text-decoration:none;padding:0 .6em}
 .reg .rlogo{min-width:var(--tap);display:flex;align-items:center;justify-content:center}
 .reg .rlogo img{height:1.8em;width:auto;max-width:3em;object-fit:contain}
 #reg-copyall{font-size:.8em}
@@ -1387,7 +1390,7 @@ function esc(t){ return String(t).replace(/[&<>"']/g, function(m){
 function paintShare(){
   g('reg-list').innerHTML = REG.list.length ? REG.list.map(function(t){
     return '<div class="reg"><button class="n" data-rren="' + t.id + '" aria-label="チーム名を直す"><span class="nt">' + esc(t.name) + '</span><span class="pen">✎</span></button>' +
-      '<button data-rcopy="' + t.id + '">URLコピー</button>' +
+      '<a class="ropen" href="' + esc(teamUrl(t.id)) + '" target="_blank" rel="noopener">開く</a>' +
       '<button data-rqr="' + t.id + '">QR</button>' +
       '<button class="rlogo" data-rlogo="' + t.id + '">' + (t.logo ? '<img src="' + t.logo + '" alt="">' : 'ロゴ') + '</button>' +
       '<button class="del" data-rdel="' + t.id + '">消す</button></div>';
