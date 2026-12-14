@@ -1291,7 +1291,7 @@ body.locked .row{cursor:default}
     <div class="tp-title">👥 選手登録・名前出し</div>
     <button onclick="tpClose()">✕ 閉じる</button>
     <div class="tp-note">チームのスマホと同じ画面です。ここで選手を登録・直すと、そのチームのスマホとかんたんスコアにもすぐ届きます。
-      チームは、かんたんスコアの「チーム・URL」→「大会の参加チーム」に入れたものから選べます。この試合の先攻・後攻が決まっていれば、最初から選ばれています。</div>
+      チームは、かんたんスコアの「設定」→「大会の参加チーム」に入れたものから選べます。この試合の先攻・後攻が決まっていれば、最初から選ばれています。</div>
   </div>
   <div class="tp-cols">
     <div class="tp-col"><div class="tp-hd"><span class="tp-side">先攻</span><select id="tp-sel-away" onchange="tpPick('away', this.value)"></select></div><div id="tp-box-away" class="tp-empty"></div></div>
@@ -1336,7 +1336,7 @@ function tpPaint(){
     sel.value = cur || '';
     if(!TP.list.length){
       box.className = 'tp-empty'; box.innerHTML = '';
-      box.textContent = 'まだ大会の参加チームがありません。かんたんスコアの「チーム・URL」→「大会の参加チーム」でチームを追加してください。';
+      box.textContent = 'まだ大会の参加チームがありません。かんたんスコアの「設定」→「大会の参加チーム」でチームを追加してください。';
       return;
     }
     if(!cur){
