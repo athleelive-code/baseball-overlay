@@ -221,6 +221,18 @@ button:active{background:#30363d}
 .srow2 input{flex:1;min-width:0;min-height:var(--tap);font-family:inherit;font-size:16px;color:#e6edf3;
   background:#0d1117;border:1px solid #30363d;border-radius:.5em;padding:0 .6em}
 .pick2{display:flex;align-items:center;gap:var(--gap)}
+/* CMのバナーの一覧 */
+.sub-h{font-size:.95em;font-weight:900;color:#e6edf3;margin-top:.2em}
+.cmlist{display:flex;flex-direction:column;gap:var(--gap)}
+.cmrow{display:flex;align-items:center;gap:var(--gap);background:#0d1117;border:1px solid #30363d;border-radius:.5em;padding:.3em}
+.cmrow .pv{flex:1;min-width:0;height:var(--tap);display:flex;align-items:center;justify-content:center;background:#fff;border-radius:.3em;overflow:hidden;
+  color:#111;font-weight:900;font-size:.85em}
+.cmrow .pv img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.cmrow .pv .r{color:#c8102e}
+.cmrow button{flex:none;font-weight:900}
+.cmrow .sec{min-width:4.2em;background:#f5c518;border-color:#f5c518;color:#111}
+.cmadd{flex:1;display:flex;align-items:center;justify-content:center;min-height:var(--tap);border:1px solid #30363d;border-radius:.5em;
+  background:#21262d;font-size:.85em;font-weight:700;cursor:pointer}
 /* この試合のチーム：屋外でも読めるように、チーム名を大きく太く */
 .pick2 span{flex:none;font-size:1em;font-weight:900;color:#111;background:#f5c518;border-radius:.4em;padding:.35em .5em}
 .pick2 select{flex:1;min-width:0;min-height:calc(var(--tap) * 1.3);font-family:inherit;font-size:max(20px,1.25em);font-weight:900;color:#fff;
@@ -423,16 +435,20 @@ button:active{background:#30363d}
     <button id="lt-hide">いま出ている名前を消す</button>
 
     <div class="sh">3アウトチェンジのときの演出</div>
-    <div class="note">チェンジになったら、①スコア表を開いて終わった回の点を5秒光らせる ②開いたまま「この回はこの3人から」と次の3人を順に出す ③アスリーライブのCM ④5秒おいて先頭バッターの名前、の順に進みます。
+    <div class="note">チェンジになったら、①スコア表を開いて終わった回の点を5秒光らせる ②開いたまま「この回はこの3人から」と次の3人を順に出す ③スコア表を開いたまま、ダイヤモンドの右にCMのバナー ④5秒おいて先頭バッターの名前、の順に進みます。
       次の打者の1球目（ボール・ストライク・アウト）を入れると、途中でもすぐ先頭バッターの表示に切りかわります。</div>
     <div class="nmode">
       <button id="chg-1" data-chg="1">出す</button>
       <button id="chg-0" data-chg="0">出さない</button>
     </div>
+    <div class="sub-h">CMのバナー（上から順に出します）</div>
+    <div class="note">スコア表のダイヤモンドの右に、横長のバナーとして出します。1枚ずつ、出す秒数を押して変えられます（5・10・15・20・30秒）。
+      CMの長さは、全部の秒数の合計です。イニング間の長さに合わせて調整してください。
+      画像は横長（たとえば横1000×縦120くらい）がきれいに収まります。1枚もないときは、CMは出さずに次へ進みます。</div>
+    <div class="cmlist" id="cmlist"></div>
     <div class="nmode">
-      <button data-chgsec="10">CM 10秒</button>
-      <button data-chgsec="15">15秒</button>
-      <button data-chgsec="30">30秒</button>
+      <label class="cmadd">＋ バナー画像を追加<input type="file" id="cm-file" accept="image/*" hidden></label>
+      <button id="cm-ath">＋ アスリーライブ（文字）</button>
     </div>
 
     <div class="sh">打席が変わったら自動で出す</div>
@@ -1012,6 +1028,7 @@ function connect(){
     if(REG.at) regSend();
     sendTeamCfg();
     rosterReq();
+    cmSend();
     try{ ws.send(JSON.stringify({_req:'teams'})); }catch(e){}
   };
   ws.onclose = function(){
@@ -1385,9 +1402,7 @@ function paintShare(){
   g('logo-0').className = S.logoOn === false ? 'on' : '';
   g('chg-1').className = S.chgOn !== false ? 'on' : '';
   g('chg-0').className = S.chgOn === false ? 'on' : '';
-  Array.prototype.forEach.call(document.querySelectorAll('[data-chgsec]'), function(b){
-    b.className = Number(b.getAttribute('data-chgsec')) === (Number(S.chgSec) || 15) ? 'on' : '';
-  });
+  cmPaint();
   g('lton-1').className = S.ltOn !== false ? 'on' : '';
   g('lton-0').className = S.ltOn === false ? 'on' : '';
   g('ltatk-1').className = S.ltAtk !== false ? 'on' : '';
@@ -1625,12 +1640,68 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-chg]'), function(b
     toast(S.chgOn ? 'チェンジのときにCMと次の3人を出します' : 'チェンジのときの演出を出しません');
   });
 });
-Array.prototype.forEach.call(document.querySelectorAll('[data-chgsec]'), function(b){
-  tap(b, function(){
-    S.chgSec = Number(b.getAttribute('data-chgsec')) || 15;
-    commit(); paintShare();
-    toast('CMを' + S.chgSec + '秒出します');
+// ── チェンジのときのCM（バナー）────────────────────────────────────
+// 画像は大きいので、試合の状態（S）には入れず別に保存し、変えたときとつながったときだけ配信画面へ送る
+var CM_KEY = 'athlee-simple-cm';
+var CM = {at:0, list:[{id:'ath', kind:'ath', sec:15}]};   // kind: 'ath'＝アスリーライブ（文字） / 'img'＝画像
+try{ var _cm = JSON.parse(localStorage.getItem(CM_KEY) || 'null'); if(_cm && Array.isArray(_cm.list)) CM = _cm; }catch(e){}
+var CM_SECS = [5, 10, 15, 20, 30];
+function cmSave(){
+  CM.at = Date.now();
+  try{ localStorage.setItem(CM_KEY, JSON.stringify(CM)); }
+  catch(e){ toast('保存できませんでした（画像が大きすぎるかもしれません）'); }
+  cmSend(); cmPaint();
+}
+function cmSend(){
+  if(!ws || ws.readyState !== 1) return;
+  try{ ws.send(JSON.stringify({_chgcm:true, at:CM.at, list:CM.list})); }catch(e){}
+}
+function cmPaint(){
+  var box = g('cmlist'); if(!box) return;
+  box.innerHTML = '';
+  CM.list.forEach(function(c, i){
+    var row = document.createElement('div'); row.className = 'cmrow';
+    var pv = document.createElement('div'); pv.className = 'pv';
+    if(c.kind === 'img'){ var im = document.createElement('img'); im.src = c.img; im.alt = 'バナー' + (i + 1); pv.appendChild(im); }
+    else pv.innerHTML = 'Athlee<span class="r">Live</span>（文字）';
+    var sec = document.createElement('button'); sec.className = 'sec'; sec.textContent = c.sec + '秒';
+    sec.setAttribute('aria-label', '出す秒数を変える');
+    tap(sec, function(){ var k = CM_SECS.indexOf(c.sec); c.sec = CM_SECS[(k + 1) % CM_SECS.length]; cmSave(); });
+    var up = document.createElement('button'); up.textContent = '↑'; up.setAttribute('aria-label', '上へ');
+    up.disabled = i === 0;
+    tap(up, function(){ if(i === 0) return; var t = CM.list[i - 1]; CM.list[i - 1] = c; CM.list[i] = t; cmSave(); });
+    var del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'このバナーを消す');
+    tap(del, function(){ if(!confirm('このバナーを消しますか？')) return; CM.list.splice(i, 1); cmSave(); });
+    row.appendChild(pv); row.appendChild(sec); row.appendChild(up); row.appendChild(del);
+    box.appendChild(row);
   });
+  var tot = CM.list.reduce(function(a, c){ return a + (Number(c.sec) || 0); }, 0);
+  if(!CM.list.length) box.innerHTML = '<div class="note">バナーがありません（CMは出しません）</div>';
+  else { var n = document.createElement('div'); n.className = 'note'; n.textContent = 'CMの長さ：合計 ' + tot + '秒'; box.appendChild(n); }
+  g('cm-ath').hidden = CM.list.some(function(c){ return c.kind === 'ath'; });
+}
+// 画像は横1200・縦240までに小さくしてから保存する（送る量と保存の量を減らす）
+g('cm-file').addEventListener('change', function(){
+  var f = this.files && this.files[0]; this.value = '';
+  if(!f) return;
+  var url = URL.createObjectURL(f), im = new Image();
+  im.onload = function(){
+    var k = Math.min(1, 1200 / im.naturalWidth, 240 / im.naturalHeight);
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    var png = /png|gif|webp/.test(f.type);
+    CM.list.push({id:Date.now().toString(36), kind:'img', img:c.toDataURL(png ? 'image/png' : 'image/jpeg', .9), sec:10});
+    cmSave();
+    toast('バナーを追加しました（10秒）');
+  };
+  im.onerror = function(){ URL.revokeObjectURL(url); toast('この画像は開けませんでした'); };
+  im.src = url;
+});
+tap(g('cm-ath'), function(){
+  if(CM.list.some(function(c){ return c.kind === 'ath'; })) return;
+  CM.list.unshift({id:'ath', kind:'ath', sec:15}); cmSave();
 });
 // この試合の先攻・後攻を一覧から選ぶ（チーム名も入る）
 ['away','home'].forEach(function(side){

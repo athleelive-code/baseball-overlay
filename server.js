@@ -371,6 +371,7 @@ const LAST_STATE_TTL = 12 * 60 * 60 * 1000;
 // 別の端末で開いたオーバーレイには何も出ない。試合をまたいで残しておきたいので
 // 有効期限は付けない（サーバーが眠って起き直したときは消える）。
 let lastAdCfg = null;
+let lastChgCm = null, lastChgCmAt = 0;   // チェンジのときのCM（かんたんスコアで登録したバナー）
 let lastAdCfgAt = 0;
 let lastTeamCfg = null;
 // 守っているチームのバッテリー（チーム用アプリが投手・捕手を入れたときに送る）。
@@ -476,6 +477,7 @@ wss.on('connection', (ws, req) => {
     ws.send(ctlFor(ws, lastState, d));
   }
   if (lastAdCfg)   ws.send(lastAdCfg);
+  if (lastChgCm)   ws.send(lastChgCm);
   if (lastTeamCfg) ws.send(lastTeamCfg);
   if (lastBattery.away) ws.send(lastBattery.away);
   if (lastBattery.home) ws.send(lastBattery.home);
@@ -512,6 +514,11 @@ wss.on('connection', (ws, req) => {
       const at = Number(d.at) || 0;
       if (!lastAdCfg || at >= lastAdCfgAt) { lastAdCfg = text; lastAdCfgAt = at; }
     }
+    if (d && d._chgcm) {
+      const at = Number(d.at) || 0;
+      if (!lastChgCm || at >= lastChgCmAt) { lastChgCm = text; lastChgCmAt = at; }
+    }
+    if (d && d._req === 'chgcm' && lastChgCm) ws.send(lastChgCm);
     if (d && d._teamcfg) lastTeamCfg = text;
     if (d && d._battery && (d.team === 'away' || d.team === 'home')) lastBattery[d.team] = text;
     // 問い合わせには、預かっているものをその場で返す。
