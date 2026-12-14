@@ -204,7 +204,8 @@ button:active{background:#30363d}
 .share[hidden]{display:none}
 .sbox{max-width:30em;margin:0 auto;background:#161b22;border:1px solid #30363d;border-radius:.6em;padding:.6em;
   display:flex;flex-direction:column;gap:var(--gap)}
-.sh{font-size:.8em;font-weight:800;color:#8b949e;margin-top:.3em}
+.sh{font-size:1.15em;font-weight:900;color:#fff;margin-top:.8em;padding-top:.6em;border-top:1px solid #30363d}
+.sh:first-child,.tqr+.sh{margin-top:0;padding-top:0;border-top:0}
 .note{font-size:.68em;color:#8b949e;line-height:1.5}
 .srow2{display:flex;align-items:center;gap:var(--gap)}
 .srow2 .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.65em;
@@ -220,9 +221,11 @@ button:active{background:#30363d}
 .srow2 input{flex:1;min-width:0;min-height:var(--tap);font-family:inherit;font-size:16px;color:#e6edf3;
   background:#0d1117;border:1px solid #30363d;border-radius:.5em;padding:0 .6em}
 .pick2{display:flex;align-items:center;gap:var(--gap)}
-.pick2 span{flex:none;width:2.6em;font-size:.85em;font-weight:800;color:#8b949e}
-.pick2 select{flex:1;min-width:0;min-height:var(--tap);font-family:inherit;font-size:16px;color:#e6edf3;
-  background:#21262d;border:1px solid #30363d;border-radius:.5em;padding:0 .5em}
+/* この試合のチーム：屋外でも読めるように、チーム名を大きく太く */
+.pick2 span{flex:none;font-size:1em;font-weight:900;color:#111;background:#f5c518;border-radius:.4em;padding:.35em .5em}
+.pick2 select{flex:1;min-width:0;min-height:calc(var(--tap) * 1.3);font-family:inherit;font-size:max(20px,1.25em);font-weight:900;color:#fff;
+  background:#21262d;border:2px solid #8b949e;border-radius:.5em;padding:0 .5em}
+#sw-side{min-height:calc(var(--tap) * 1.2);font-size:1.05em;font-weight:900}
 .reglist{display:flex;flex-direction:column;gap:var(--gap)}
 .reg{display:flex;align-items:center;gap:var(--gap)}
 .reg .n{flex:1;min-width:0;font-size:.85em;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
