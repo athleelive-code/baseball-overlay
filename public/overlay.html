@@ -1710,7 +1710,7 @@ var CHG_CM = [
   '配信のご依頼・ご相談は お気軽にどうぞ'
 ];
 var CHG_NEXT_SEC = 8;    // 次の3人を出しておく秒数
-var _chg = {run:false, timers:[]};
+var _chg = {run:false, timers:[], expMine:false};
 function _chgClear(){ _chg.timers.forEach(clearTimeout); _chg.timers=[]; }
 function _chgAt(ms, fn){ _chg.timers.push(setTimeout(fn, ms)); }
 // 回の進み具合を数にする（1回表=2, 1回裏=3, 2回表=4 …）
@@ -1719,58 +1719,111 @@ function _chgCheck(prev, s){
   if(!s._simple || !prev) return;
   var a=_halfNo(prev), b=_halfNo(s);
   var fresh = !s.b && !s.s && !s.o && !(s.r && (s.r[1]||s.r[2]||s.r[3]));
-  if(b===a+1 && fresh && s.chgOn!==false && !(s.gameEnd && s.gameEnd.on) && prev.gameId===s.gameId){ _chgStart(s); return; }
+  if(b===a+1 && fresh && s.chgOn!==false && !(s.gameEnd && s.gameEnd.on) && prev.gameId===s.gameId){ _chgStart(s, prev); return; }
   // 演出中に、次の打者の1球目が入った・回が戻った・試合が終わった → すぐ閉じて先頭バッターへ
   if(_chg.run && (b!==a || !fresh || s.chgOn===false || (s.gameEnd && s.gameEnd.on))) _chgEnd(true);   // 名前はこのあと新しい状態で出す
+}
+var CHG_SCORE_SEC = 5;   // チェンジの直後に、スコア表を開いて終わった回の点を光らせておく秒数
+var CHG_GAP_SEC = 5;     // CMが終わってから、先頭バッターの名前を出すまでの間
+// スコア表（イニングの表）を開く・閉じる。自分で開いたときだけ閉じる
+function _chgIst(open){
+  var sc=document.querySelector('.ov-score');
+  if(open){
+    if(document.querySelector('.ov-ist-slide.open')) return;
+    if(sc) sc.classList.add('expanded');
+    document.querySelectorAll('.ov-ist-slide').forEach(function(el){ el.classList.add('open'); });
+    setTimeout(function(){ _fitTeamNames(true); }, 560);
+    _chg.expMine=true;
+    return;
+  }
+  if(!_chg.expMine) return;
+  _chg.expMine=false;
+  if(_scoreDispTimer || _coolHoldScore || _endHoldScore || _ovExpTimer) return;   // ほかの理由で開いているなら閉じない
+  if(sc) sc.classList.remove('expanded');
+  document.querySelectorAll('.ov-ist-slide').forEach(function(el){ el.classList.remove('open'); });
+  setTimeout(function(){ _fitTeamNames(true); }, 560);
+}
+// 終わった回のマスを点滅させる（0点なら0点だったと分かるように）
+function _chgBlink(team, inn, ms){
+  var body=g('ov-ist-body-'+team); if(!body) return;
+  var rows=body.querySelectorAll('tr:not(.ov-ist-numrow)'); var row=rows[rows.length-1]; if(!row) return;
+  var td=row.querySelectorAll('td')[inn-1]; if(!td||!td.animate) return;
+  var on={backgroundColor:'rgba(245,197,24,.95)', color:'#111', transform:'scale(1.2)'};
+  var off={backgroundColor:'rgba(245,197,24,0)', color:'#fff', transform:'scale(1)'};
+  td.animate([off,on,off,on,off,on,on,off], {duration:ms, easing:'ease-in-out'});
 }
 function _chgEnd(noPaint){
   _chgClear();
   var el=g('ov-chg'); if(el) el.classList.remove('on');
+  _chgIst(false);
   var was=_chg.run;
-  _chg.run=false;
-  if(was){ _ordKey=''; if(!noPaint && _ltState) _ordPaint(_ltState); }
+  if(!was) return;
   if(el) _chg.timers.push(setTimeout(function(){ if(!_chg.run) el.classList.remove('cm','nx'); }, 600));
+  // 1球目が入ったときなど（noPaint）は、すぐ先頭バッターへ。演出が最後まで行ったときは、少し間を置いてから
+  if(noPaint){ _chg.run=false; _ordKey=''; return; }
+  _chg.timers.push(setTimeout(function(){
+    _chg.run=false; _ordKey='';
+    if(_ltState) _ordPaint(_ltState);
+  }, CHG_GAP_SEC*1000));
 }
-function _chgStart(s){
+// 流れ：① スコア表を開いて、終わった回の点を光らせる（5秒）
+//       ② 開いたまま、スコア表の下に「この回はこの3人から」と次の3人が1人ずつ
+//       ③ スコア表を閉じて、アスリーライブのCM
+//       ④ 閉じて、5秒おいて右下に先頭バッターの名前
+function _chgStart(s, prev){
   var el=g('ov-chg'); if(!el) return;
   _chgClear();
   _chg.run=true;
-  // 前の回のバッターの名前は引っ込める（先頭バッターは演出のあとに出す）
-  if(_ltShownTeam) applyLowerThird({on:false});
-  var en=_lang()==='en', side=s.top!==false ? 'away' : 'home';
+  if(_ltShownTeam) applyLowerThird({on:false});   // 前の回のバッターの名前は引っ込める
+  var en=s.btl!=='ja', side=s.top!==false ? 'away' : 'home';   // まだ _ltState が前の状態なので、届いた状態で見る
   var tn=(side==='away'?s.aab:s.hnm)||'';
   set('chg-t', en ? 'CHANGE' : 'チェンジ');
   set('chg-s', en ? (s.top!==false?'TOP ':'BOTTOM ')+s.inn+(tn?' · '+tn:'') : s.inn+'回'+(s.top!==false?'表':'裏')+(tn?'　'+tn+'の攻撃':''));
-  // ① CM
-  el.classList.remove('nx'); el.classList.add('cm');
-  void el.offsetWidth; el.classList.add('on');
-  var sec=Math.max(5, Math.min(60, Number(s.chgSec)||15));
-  var cp=g('chg-cp'), step=sec*1000/CHG_CM.length;
-  CHG_CM.forEach(function(t, i){
-    _chgAt(i*step, function(){ cp.textContent=t; cp.classList.remove('in'); void cp.offsetWidth; cp.classList.add('in'); });
-  });
+  // ① 終わった回（ひとつ前の表か裏）
+  var doneTeam = prev && prev.top!==false ? 'away' : 'home';
+  var doneInn = prev ? (Number(prev.inn)||1) : (Number(s.inn)||1);
+  el.classList.remove('on','cm','nx');
+  _chgIst(true);
+  _chgAt(450, function(){ _chgBlink(doneTeam, doneInn, CHG_SCORE_SEC*1000 - 450); });
+  var t = CHG_SCORE_SEC*1000;
   // ② 次の3人（打順を出す設定のチームだけ）
   var list = s.bat3 && s.bat3[side];
   var on = list && list.length && ((s.oo && s.oo[side]) || (s.an && s.an[side])) && s.ltOn!==false;
-  if(!on){ _chgAt(sec*1000, _chgEnd); return; }
-  _chgAt(sec*1000, function(){
-    set('chg-nxt', en ? 'NEXT UP' : 'この回は この3人から');
-    var box=g('chg-rows'); box.innerHTML='';
-    list.forEach(function(p){
-      var row=document.createElement('div'); row.className='chg-row';
-      var nm = p.name || (en ? _ordE(p.order) : p.order+'番');
-      [['chg-o', p.order], ['chg-n', nm], ['chg-p', p.name ? _posS(p.pos) : ''], ['chg-g', p.gr ? (en ? 'Gr.'+p.gr : p.gr+'年') : '']].forEach(function(c){
-        var sp=document.createElement('span'); sp.className=c[0]; sp.textContent=c[1]; row.appendChild(sp);
+  if(on){
+    _chgAt(t, function(){
+      set('chg-nxt', en ? 'NEXT UP' : 'この回は この3人から');
+      var box=g('chg-rows'); box.innerHTML='';
+      list.forEach(function(p){
+        var row=document.createElement('div'); row.className='chg-row';
+        var nm = p.name || (en ? _ordE(p.order) : p.order+'番');
+        [['chg-o', p.order], ['chg-n', nm], ['chg-p', p.name ? _posS(p.pos) : ''], ['chg-g', p.gr ? (en ? 'Gr.'+p.gr : p.gr+'年') : '']].forEach(function(c){
+          var sp=document.createElement('span'); sp.className=c[0]; sp.textContent=c[1]; row.appendChild(sp);
+        });
+        box.appendChild(row);
       });
-      box.appendChild(row);
+      el.classList.remove('cm'); el.classList.add('nx');
+      void el.offsetWidth; el.classList.add('on');
+      // タン・タン・タンと1人ずつ
+      Array.prototype.forEach.call(box.children, function(row, i){
+        _chgAt(400 + i*600, function(){ row.classList.add('in'); });
+      });
     });
-    el.classList.remove('cm'); el.classList.add('nx');
-    // タン・タン・タンと1人ずつ
-    Array.prototype.forEach.call(box.children, function(row, i){
-      _chgAt(300 + i*600, function(){ row.classList.add('in'); });
+    t += CHG_NEXT_SEC*1000;
+  }
+  // ③ CM（スコア表は閉じる）
+  var sec=Math.max(5, Math.min(60, Number(s.chgSec)||15));
+  _chgAt(t, function(){
+    _chgIst(false);
+    el.classList.remove('nx'); el.classList.add('cm');
+    void el.offsetWidth; el.classList.add('on');
+    var cp=g('chg-cp'), step=sec*1000/CHG_CM.length;
+    CHG_CM.forEach(function(tx, i){
+      _chgAt(i*step, function(){ cp.textContent=tx; cp.classList.remove('in'); void cp.offsetWidth; cp.classList.add('in'); });
     });
-    _chgAt(CHG_NEXT_SEC*1000, _chgEnd);
   });
+  t += sec*1000;
+  // ④ 閉じて、少し間を置いて先頭バッター
+  _chgAt(t, function(){ _chgEnd(); });
 }
 
 // 名前のないチームは打順だけ出す（かんたんスコアの設定）。打席が変わるたびに出し直す
