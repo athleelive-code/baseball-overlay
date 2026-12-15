@@ -273,6 +273,12 @@ function airName(p){
   var twin = sei && T.players.some(function(o){ return o !== p && splitName(o.name)[0] === sei; });
   return twin && nm[1] ? sei + nm[1].charAt(0) : sei;
 }
+// 「苗字だけ」と「フルネーム」の両方の出し方（バッテリーは両方送り、配信画面がそのときの設定で選ぶ）
+function seiName(p){
+  var nm = splitName(p.name), sei = nm[0] || '';
+  var twin = sei && T.players.some(function(o){ return o !== p && splitName(o.name)[0] === sei; });
+  return twin && nm[1] ? sei + nm[1].charAt(0) : sei;
+}
 function airYomi(p){
   if(!seiOnly()) return String(p.yomi || '').trim();
   var y = splitName(p.yomi);
@@ -729,7 +735,7 @@ function toggleLineup(){
   var list = [];
   for(var n = 1; n <= 9; n++){
     var p = atOrder(n);
-    if(p) list.push({order:n, num:p.num, name:airName(p), pos:p.pos, ns:noSpace(p)});
+    if(p) list.push({order:n, num:p.num, name:airName(p), pos:p.pos, gr:p.gr || '', ns:noSpace(p)});
   }
   if(list.some(function(x){ return x.ns; })){ toast('苗字と名前の間にスペースがない選手がいます（⚠の選手）。直してから出してください'); return; }
   list.forEach(function(x){ delete x.ns; });
@@ -787,7 +793,10 @@ function sendBattery(force){
   var pick = function(pos){
     var best = null;
     T.players.forEach(function(p){ if(String(p.pos) === pos && (!best || (p.order && !best.order))) best = p; });
-    return best && !noSpace(best) ? {name:airName(best), num:best.num || ''} : null;
+    if(!best) return null;
+    var full = String(best.name || '').trim(), two = splitName(best.name).length >= 2;
+    // name：いまの設定での名前。sei・full：設定が切りかわったときに配信画面がその場で選び直すため
+    return {name:noSpace(best) ? '' : airName(best), sei:two ? seiName(best) : '', full:full, num:best.num || ''};
   };
   var msg = {_battery:true, team:SIDE, tn:teamName(), p:pick('1'), c:pick('2')};
   var key = JSON.stringify(msg);
