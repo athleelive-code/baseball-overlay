@@ -138,6 +138,21 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   border:1px solid #30363d;border-radius:.5em;background:#21262d;font-size:1em;font-weight:800}
 .colcus input{width:calc(var(--tap) * 1.3);height:calc(var(--tap) * .8);min-height:0;border:0;background:none;padding:0}
 .looknote{font-size:.85em;color:#c9d1d9}
+.disps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.disps button{min-height:calc(var(--tap) * 1.1);font-weight:900;font-size:1em;padding:0 .2em}
+.disps button.on{background:#f5c518;border-color:#f5c518;color:#111}
+/* はじめて開いたときの同意 */
+.agree{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:1em}
+.agree[hidden]{display:none}
+.agree-box{width:min(32em,100%);max-height:100%;overflow:auto;background:#161b22;border:2px solid #f5c518;border-radius:.8em;padding:1em;
+  display:flex;flex-direction:column;gap:var(--gap)}
+.agree-t{font-size:1.15em;font-weight:900;color:#fff}
+.agree-box ul{margin:0;padding-left:1.2em;font-size:.88em;line-height:1.65;color:#e6edf3}
+.agree-box li{margin-bottom:.35em}
+.agree-chk{display:flex;align-items:center;gap:.6em;min-height:var(--tap);font-weight:800}
+.agree-chk input{width:1.4em;height:1.4em;min-height:0;flex:none}
+.agree-ok{min-height:calc(var(--tap) * 1.2);font-size:1.05em;font-weight:900;background:#f5c518;border-color:#f5c518;color:#111}
+.agree-ok:disabled{opacity:.4}
 </style>
 </head>
 <style>
@@ -164,6 +179,22 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 #pv-tog{width:100%;margin-top:var(--gap);font-size:.75em;font-weight:700;min-height:var(--tap)}
 </style>
 <body>
+<!-- はじめて開いたときの同意（同意するまでほかは使えない）-->
+<div class="agree" id="agree" hidden role="dialog" aria-modal="true" aria-labelledby="agree-t">
+  <div class="agree-box">
+    <div class="agree-t" id="agree-t">個人情報の取り扱いについて</div>
+    <ul>
+      <li>このアプリに登録した選手の名前・ふりがな・背番号・学年・守備位置・打順は、アスリーライブの配信画面（YouTubeなどのライブ配信）に表示されることがあります。配信は誰でも見られ、録画として残ることがあります。</li>
+      <li>名前を出すかどうかは、このアプリの「配信での名前の出し方」でいつでも変えられます（名前を出す／打順だけ／出さない）。</li>
+      <li>登録した内容は、配信のためにアスリーライブのサーバーに保存されます。大会で最後に変更してから60日たつと、自動で消えます。「選手を全部消す」でいつでも消せます。</li>
+      <li>オーダー表の写真・PDFを読み取るときは、文字を読むためにAIサービス（Anthropic社）に送られます。読み取り以外には使いません。</li>
+      <li>選手（特に未成年の選手）の名前を登録・表示するときは、選手本人と保護者の了承を得てください。</li>
+      <li>配信や表示を止めてほしいとき、登録内容についてのお問い合わせは、アスリーライブまでご連絡ください。</li>
+    </ul>
+    <label class="agree-chk"><input type="checkbox" id="agree-chk">上の内容を読み、同意します</label>
+    <button class="agree-ok" id="agree-ok" disabled>同意して使う</button>
+  </div>
+</div>
 
 <div class="bar">
   <span class="dot" id="dot"></span><span id="wsmsg">接続中…</span>
@@ -189,6 +220,13 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   </div>
 
   <div class="airnote" id="airnote"></div>
+  <div class="hd lookhd">配信での名前の出し方</div>
+  <div class="disps" id="disps">
+    <button data-disp="name">名前を出す</button>
+    <button data-disp="order">打順だけ</button>
+    <button data-disp="none">出さない</button>
+  </div>
+  <div class="note looknote" id="disp-note"></div>
   <div class="hd">スタメン（打順）</div>
   <div class="note">打順の数字を<b>長押し</b>（緑の枠が出るまで）して上下に動かすと打順を入れかえ、動かさずに離すと選手交代です。9番より下に動かすと控えに戻ります。</div>
   <div class="list" id="starters"></div>
@@ -289,7 +327,7 @@ function numSort(a, b){ return (Number(a.num) || 999) - (Number(b.num) || 999); 
 // 試合の情報（コントローラーから届く）と、大会の参加チーム一覧（かんたんスコアから届く）
 var INFO = {aab:'先攻', hnm:'後攻', mySide:null, nameMode:'sei', logo:{away:'', home:''}};
 // 自分のチームの色とロゴ（大会の参加チーム一覧の、自分の行）
-var LOOK = {col:'', logo:''};
+var LOOK = {col:'', logo:'', disp:''};
 
 // ── 配信に出す名前 ─────────────────────────────────────────────────────
 // 大会の設定が「苗字だけ」なら、スペースの前（苗字）だけを配信に送る。フルネームは送らない。
@@ -332,6 +370,7 @@ function findSide(){
 
 // ── 画面 ───────────────────────────────────────────────────────────────
 function paint(){
+  if(typeof dispPaint === 'function' && g('disps')) dispPaint();
   g('noid').hidden = !!ID;
   g('main').hidden = !ID;
   if(!ID) return;
@@ -843,7 +882,29 @@ function lookSend(part){
   try{ ws.send(JSON.stringify(Object.assign({_teamlook:true, id:ID}, part))); }catch(e){ return false; }
   return true;
 }
+// 配信での名前の出し方（かんたんスコアと共有。どちらで切りかえても両方に反映）
+// まだ決めていないとき：選手を登録してあれば「名前を出す」、なければ「打順だけ」
+function curDisp(){ return LOOK.disp || (T.players.length ? 'name' : 'order'); }
+var DISP_NOTE = {
+  name:'打順が回ってきたとき、その選手の名前が自動で出ます。',
+  order:'打順が回ってきたとき、「3番」のように打順だけが出ます（名前は出ません）。',
+  none:'打順が回ってきても、自動では何も出ません。'
+};
+function dispPaint(){
+  var d = curDisp();
+  Array.prototype.forEach.call(document.querySelectorAll('[data-disp]'), function(b){
+    b.className = b.getAttribute('data-disp') === d ? 'on' : '';
+  });
+  g('disp-note').textContent = DISP_NOTE[d] + ' いつでも切りかえられます。下の▶で手で出すときは、ここの設定に関係なく出ます。';
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-disp]'), function(b){
+  b.addEventListener('click', function(){
+    var v = b.getAttribute('data-disp');
+    if(lookSend({disp:v})){ LOOK.disp = v; dispPaint(); toast(v === 'name' ? '名前を自動で出します' : v === 'order' ? '打順だけ出します' : '自動では出しません'); }
+  });
+});
 function lookPaint(){
+  dispPaint();
   var pv = g('look-pv'); if(!pv) return;
   pv.style.setProperty('--tcol', LOOK.col || '#30363d');
   var box = g('look-pvlogo');
@@ -887,6 +948,18 @@ g('look-file').addEventListener('change', function(){
 g('look-del').addEventListener('click', function(){
   if(!confirm('ロゴを外しますか？')) return;
   if(lookSend({logo:''})){ LOOK.logo = ''; lookPaint(); toast('ロゴを外しました'); }
+});
+
+// ── はじめて開いたときの同意（この端末・このチームで1回。内容を変えたら AGREE_VER を上げて、もう一度出す）──
+var AGREE_VER = '1';
+var AGREE_KEY = 'athlee-team-agree-' + ID;
+function agreed(){ try{ return localStorage.getItem(AGREE_KEY) === AGREE_VER; }catch(e){ return false; } }
+if(ID && !agreed()) g('agree').hidden = false;
+g('agree-chk').addEventListener('change', function(){ g('agree-ok').disabled = !this.checked; });
+g('agree-ok').addEventListener('click', function(){
+  if(!g('agree-chk').checked) return;
+  try{ localStorage.setItem(AGREE_KEY, AGREE_VER); }catch(e){}
+  g('agree').hidden = true;
 });
 
 function connect(){
@@ -951,7 +1024,7 @@ function connect(){
       // 大会の一覧から消された（大会が終わった）チーム：この端末の登録も消す
       if(d.known === false){ gone(); return; }
       d.list.forEach(function(t){
-        if(t && t.id === ID){ if(t.name) MYNAME = t.name; LOOK.col = t.col || ''; LOOK.logo = t.logo || ''; }
+        if(t && t.id === ID){ if(t.name) MYNAME = t.name; LOOK.col = t.col || ''; LOOK.logo = t.logo || ''; LOOK.disp = t.disp || ''; }
       });
       lookPaint();
       try{ localStorage.setItem('athlee-team-name-' + ID, MYNAME); }catch(e){}

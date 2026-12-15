@@ -486,7 +486,8 @@ button:active{background:#30363d}
     <button id="ev-del">ロゴを消す</button>
 
     <div class="sh">打席が変わったら自動で出す</div>
-    <div class="note">ボタンを押すたびに「出さない → 打順だけ → 名前を自動」と切りかわります。「打順だけ」は「3番」のように打順だけ、「名前を自動」はチーム用アプリに登録した、その打順の選手の名前を出します（登録がない打順は打順だけ）。打順は、次の打者・三振・アウト・四球で進み、「1つ戻す」で戻ります。ずれたら −／＋ で直してください。</div>
+    <div class="note">ボタンを押すたびに「出さない → 打順だけ → 名前を自動」と切りかわります。「打順だけ」は「3番」のように打順だけ、「名前を自動」はチーム用アプリに登録した、その打順の選手の名前を出します（登録がない打順は打順だけ）。打順は、次の打者・三振・アウト・四球で進み、「1つ戻す」で戻ります。ずれたら −／＋ で直してください。
+      一覧から選んだチームは、チーム用アプリの「配信での名前の出し方」と同じ設定で、どちらで切りかえても両方に反映されます。はじめは、選手が登録してあれば「名前を自動」、なければ「打順だけ」です。</div>
     <div class="oorow"><span class="oot" id="oo-tn-away">先攻</span>
       <button id="oo-away">出さない</button>
       <button data-bo="away" data-d="-1" aria-label="打順を1つ戻す">−</button><span class="oob" id="bo-away">1番</span><button data-bo="away" data-d="1" aria-label="打順を1つ進める">＋</button></div>
@@ -1087,7 +1088,7 @@ function connect(){
       // 登録してある選手が届いた（この試合のチームの分）
       if(d && d._teamapp && d.id && Array.isArray(d.players)){
         ROSTER[d.id] = d.players;
-        if(d.id === S.aid || d.id === S.hid) broadcast();
+        if(d.id === S.aid || d.id === S.hid){ if(syncDisp()){ commit(); paintShare(); } else broadcast(); }
       }
       if(d && d._ctl === true && d._simple && (Number(d.at) || 0) > (S.at || 0)){
         adoptState(d);
@@ -1096,8 +1097,9 @@ function connect(){
         REG = {at:Number(d.at) || 0, list:d.list};
         try{ localStorage.setItem(REG_KEY, JSON.stringify(REG)); }catch(e2){}
         if(!g('share').hidden) paintShare();
-        // チーム用アプリで色やロゴが変わったら、配信画面にもすぐ届ける
-        broadcast(); sendTeamCfg();
+        // チーム用アプリで色やロゴ・名前の出し方が変わったら、配信画面にもすぐ届ける
+        if(syncDisp()){ commit(); paintShare(); } else broadcast();
+        sendTeamCfg();
       }
     }catch(err){}
   };
@@ -1386,6 +1388,26 @@ if(REG.at && Date.now() - REG.at > 60 * 24 * 60 * 60 * 1000){
 }
 function teamUrl(id){ return location.origin + '/team/?id=' + id; }
 function regById(id){ for(var i = 0; i < REG.list.length; i++) if(REG.list[i].id === id) return REG.list[i]; return null; }
+// 配信での名前の出し方（チームごと。チーム用アプリと同じ設定を共有する）
+//   name＝名前を自動 / order＝打順だけ / none＝出さない
+//   まだ誰も決めていないとき：選手が登録してあれば「名前」、なければ「打順だけ」
+//   （チーム用アプリを事前に渡していない大会でも、名前のないまま打順だけ出せる）
+function teamDisp(id){
+  var t = id && regById(id);
+  if(t && t.disp) return t.disp;
+  return (id && ROSTER[id] && ROSTER[id].length) ? 'name' : 'order';
+}
+// 一覧から選んだチームは、共有の設定をこの試合の「自動で出す」に写す
+function syncDisp(){
+  var ch = false;
+  ['away','home'].forEach(function(k){
+    var id = k === 'away' ? S.aid : S.hid;
+    if(!id) return;
+    var d = teamDisp(id), oo = d !== 'none', an = d === 'name';
+    if(!!S.oo[k] !== oo || !!S.an[k] !== an){ S.oo[k] = oo; S.an[k] = an; ch = true; }
+  });
+  return ch;
+}
 // チーム用アプリで決めたチームの色（#から始まる色だけ受け付ける）
 function teamCol(id){ var t = id && regById(id); return t && /^#[0-9a-fA-F]{6}$/.test(t.col || '') ? t.col : undefined; }
 function regSend(){
@@ -1614,6 +1636,9 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-ltatk]'), function
     if(!S.oo[k] && !S.an[k]){ S.oo[k] = true; }
     else if(S.oo[k] && !S.an[k]){ S.an[k] = true; }
     else { S.oo[k] = false; S.an[k] = false; }
+    // 一覧から選んだチームなら、チーム用アプリと共有している設定も同じに変える
+    var rid = k === 'away' ? S.aid : S.hid, rt = rid && regById(rid);
+    if(rt){ rt.disp = S.an[k] ? 'name' : S.oo[k] ? 'order' : 'none'; regChanged(); }
     rosterReq();
     commit(); paintShare();
     toast(S.an[k] ? '打順に合わせて名前を出します（登録がない打順は打順だけ）' : S.oo[k] ? '打順だけを配信に出します' : '打順は出しません');
@@ -1832,6 +1857,7 @@ tap(g('cm-ath'), function(){
     if(side === 'away'){ S.aid = id; if(t) S.aab = t.name; }
     else { S.hid = id; if(t) S.hnm = t.name; }
     rosterReq();
+    syncDisp();
     commit(); sendTeamCfg();
     if(t) toast((side === 'away' ? '先攻：' : '後攻：') + t.name);
   });

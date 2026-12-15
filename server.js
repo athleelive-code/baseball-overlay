@@ -554,7 +554,7 @@ wss.on('connection', (ws, req) => {
           d.list.forEach((row) => {
             const old = row && prev.find((p) => p && p.id === row.id);
             if (!old) return;
-            ['col', 'logo'].forEach((k) => { if (old[k] && !row[k]) { row[k] = old[k]; changed = true; } });
+            ['col', 'logo', 'disp'].forEach((k) => { if (old[k] && !row[k]) { row[k] = old[k]; changed = true; } });
           });
           setTeamList(changed ? JSON.stringify(d) : text, at);
         }
@@ -573,6 +573,8 @@ wss.on('connection', (ws, req) => {
       if ('col' in d) {
         if (typeof d.col === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.col)) row.col = d.col; else delete row.col;
       }
+      // 配信での名前の出し方：name＝名前を出す / order＝打順だけ / none＝出さない
+      if ('disp' in d && ['name', 'order', 'none'].indexOf(d.disp) >= 0) row.disp = d.disp;
       if ('logo' in d) {
         if (typeof d.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(d.logo) && d.logo.length < 1500000) row.logo = d.logo;
         else delete row.logo;
