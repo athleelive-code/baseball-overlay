@@ -1860,11 +1860,20 @@ function _ordPaint(s){
   var bp = auto && s.bat && s.bat[side];
   var key = side+'|'+s.inn+'|'+n+'|'+(bp ? bp.name+bp.num+bp.pos : '');
   if(key===_ordKey) return;
+  // 同じ回のうちに次の打者へ進んだときは、前の名前を引っ込めて 5秒おいてから出す
+  //（打席の切りかわりに少し間をつくる。名前の直しや、回のはじめはすぐ出す）
+  var prev=_ordKey.split('|');
+  var next = prev[0]===side && prev[1]===String(s.inn) && prev[2]!==String(n);
   _ordKey = key;
+  if(_ordTimer){ clearTimeout(_ordTimer); _ordTimer=null; }
   var tn = (side==='away'?s.aab:s.hnm)||'';
-  if(bp) applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:tn, p:{num:bp.num, name:bp.name, yomi:bp.yomi, pos:bp.pos, order:bp.order, gr:bp.gr||""}});
-  else applyLowerThird({_lt:true, team:side, on:true, sec:0, tn:tn, p:{order:n, ordOnly:true}});
+  var msg = bp ? {_lt:true, team:side, on:true, sec:0, tn:tn, p:{num:bp.num, name:bp.name, yomi:bp.yomi, pos:bp.pos, order:bp.order, gr:bp.gr||""}}
+               : {_lt:true, team:side, on:true, sec:0, tn:tn, p:{order:n, ordOnly:true}};
+  if(!next){ applyLowerThird(msg); return; }
+  if(_ltShownTeam) applyLowerThird({on:false});
+  _ordTimer = setTimeout(function(){ _ordTimer=null; if(_ordKey===key && !_chg.run) applyLowerThird(msg); }, ORD_GAP_SEC*1000);
 }
+var _ordTimer=null, ORD_GAP_SEC=5;   // 次の打者の名前を出すまでの間（秒）
 // スコア表のダイヤモンドの右に、いま守っているチームのバッテリーを出す（かんたんスコアのとき）
 var _sbtKey='';
 function _sbtPaint(){
@@ -2503,7 +2512,8 @@ function connectWS(){
           // チームエンブレム設定（コントローラーから）
           if(d && d._teamcfg){ applyTeamCfg(d); return; }
           // チーム用アプリ（/team/）からの選手の名前・スタメン
-          if(d && d._lt){ applyLowerThird(d); return; }
+          // 手で出した名前はすぐ出す（自動で待っている次の打者の名前は取りやめる）
+          if(d && d._lt){ if(_ordTimer){ clearTimeout(_ordTimer); _ordTimer=null; } applyLowerThird(d); return; }
           if(d && d._lineup){ applyLineup(d); return; }
           if(d && d._defense){ applyDefense(d); return; }
           if(d && d._battery){ applyBattery(d); return; }
