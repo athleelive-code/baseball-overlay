@@ -522,8 +522,14 @@ wss.on('connection', (ws, req) => {
     }
     if (d && d._req === 'chgcm' && lastChgCm) ws.send(lastChgCm);
     if (d && d._evlogo) {
+      // 場所・大きさだけの知らせには画像が入っていないので、前の画像を引きついで預かる
       const at = Number(d.at) || 0;
-      if (!lastEvLogo || at >= lastEvLogoAt) { lastEvLogo = text; lastEvLogoAt = at; }
+      if (!lastEvLogo || at >= lastEvLogoAt) {
+        let prevImg = '';
+        try { prevImg = lastEvLogo ? (JSON.parse(lastEvLogo).img || '') : ''; } catch (e) {}
+        lastEvLogo = d.img === undefined ? JSON.stringify(Object.assign({}, d, { img: prevImg })) : text;
+        lastEvLogoAt = at;
+      }
     }
     if (d && d._req === 'evlogo' && lastEvLogo) ws.send(lastEvLogo);
     if (d && d._teamcfg) lastTeamCfg = text;

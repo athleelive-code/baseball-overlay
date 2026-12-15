@@ -1061,7 +1061,7 @@ function connect(){
     sendTeamCfg();
     rosterReq();
     cmSend();
-    if(EV.at) evSend();
+    if(EV.at) evSend(true);
     try{ ws.send(JSON.stringify({_req:'teams'})); }catch(e){}
   };
   ws.onclose = function(){
@@ -1687,12 +1687,16 @@ function evSave(now){
     try{ localStorage.setItem(EV_KEY, JSON.stringify(EV)); }catch(e){ toast('保存できませんでした（画像が大きすぎるかもしれません）'); }
     evSend();
   };
-  if(now) go(); else _evT = setTimeout(go, 120);   // つまみを動かしている間は送りすぎない
+  if(now) go(); else _evT = setTimeout(go, 40);    // つまみを動かしている間も、ほぼそのまま動かす
   evPaint();
 }
-function evSend(){
+// 画像は大きいので、変わったとき（とつながったとき）だけ送る。場所・大きさだけのときは小さい知らせで済ませる
+var _evSentImg = null;
+function evSend(full){
   if(!ws || ws.readyState !== 1) return;
-  try{ ws.send(JSON.stringify({_evlogo:true, at:EV.at, img:EV.img, on:EV.on, x:EV.x, y:EV.y, w:EV.w})); }catch(e){}
+  var m = {_evlogo:true, at:EV.at, on:EV.on, x:EV.x, y:EV.y, w:EV.w};
+  if(full || _evSentImg !== EV.img){ m.img = EV.img; _evSentImg = EV.img; }
+  try{ ws.send(JSON.stringify(m)); }catch(e){}
 }
 function evPaint(){
   var pv = g('ev-pv'); if(!pv) return;

@@ -2130,8 +2130,9 @@ function applyEvLogo(d){
   el.style.setProperty('--ex', n(d.x, 0, 100, 96));
   el.style.setProperty('--ey', n(d.y, 0, 100, 4));
   el.style.setProperty('--ew', n(d.w, 2, 60, 12));
-  if(d.img){ if(el.getAttribute('src')!==d.img) el.src=d.img; } else el.removeAttribute('src');
-  el.classList.toggle('on', !!(d.on!==false && d.img));
+  // 画像が入っていない知らせ（場所・大きさだけ）は、いまの画像のまま
+  if(d.img !== undefined){ if(d.img){ if(el.getAttribute('src')!==d.img) el.src=d.img; } else el.removeAttribute('src'); }
+  el.classList.toggle('on', !!(d.on!==false && el.getAttribute('src')));
 }
 function applyTeamCfg(d){
   _teamLogos.away = d.away || '';
