@@ -459,8 +459,6 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .ov-ltw.pos-br .ov-lt.in{animation-name:ltRevealR}
 .ov-lt.in .lt-bar{animation:ltBar .62s cubic-bezier(.2,.8,.2,1) both}
 .ov-lt.in .lt-top,.ov-lt.in .lt-main{animation:ltUp .45s cubic-bezier(.2,.8,.2,1) both}
-.ov-lt.in .lt-emb{animation:ltEmbBg .8s .3s ease-out both}
-@keyframes ltEmbBg{0%{opacity:0}100%{opacity:.2}}
 .ov-lt.in .lt-top{animation-delay:.34s}
 .ov-lt.in .lt-main{animation-delay:.42s}
 .ov-lt.out{animation:ltHideL .46s cubic-bezier(.6,0,.6,1) both}
@@ -471,18 +469,18 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 @keyframes ltUp{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:none}}
 @keyframes ltHideL{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}35%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}100%{clip-path:polygon(0 0,0 0,0 100%,0 100%);opacity:.5}}
 @keyframes ltHideR{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}35%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}100%{clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%);opacity:.5}}
-.lt-emb{position:absolute;top:0;bottom:0;right:0;width:46%;display:flex;align-items:center;justify-content:flex-end;
-  padding:4px 10px 4px 0;pointer-events:none;z-index:0;opacity:.2;overflow:hidden}
-.lt-emb img{height:150%;max-width:100%;object-fit:contain;transform:translateX(12%);filter:blur(3px)}   /* ぼんやりと */
-.lt-body,.lt-ord{position:relative;z-index:1}
-.ov-lt.nologo .lt-emb{display:none}
+
+.ov-lt.nologo .lt-ol{display:none}
 .lt-body{flex:1;min-width:0;padding:10px 22px 12px 18px}
-.lt-ord{flex:none;width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+.lt-ord{position:relative;flex:none;width:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;
   background:var(--lt-col,#c8102e);color:#fff;border-left:1px solid rgba(255,255,255,.2)}
-.lt-ord.off{display:none}
-.lt-on{font-size:88px;font-weight:700;line-height:.95;font-variant-numeric:tabular-nums;
-  text-shadow:0 3px 0 rgba(0,0,0,.35)}
-.lt-os{font-size:26px;font-weight:900;line-height:1.1;letter-spacing:2px}
+.ov-lt.nologo.noord .lt-ord{display:none}
+/* ロゴは数字の後ろ。数字があるときは少し暗く・ぼかして、数字を読みやすくする */
+.lt-ol{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain}
+.lt-ord.has .lt-ol{opacity:.45;filter:blur(1.5px) brightness(.8)}
+.lt-on{position:relative;font-size:96px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;
+  -webkit-text-stroke:3px rgba(0,0,0,.55);paint-order:stroke fill;text-shadow:0 4px 8px rgba(0,0,0,.6)}
+.lt-on:empty{display:none}
 .lt-top{display:flex;align-items:center;gap:16px;white-space:nowrap}
 /* チーム名は、配信をスマホで見ても読めるように、チームの色の帯に白い太字でのせる */
 .lt-team{font-size:30px;font-weight:900;color:#fff;line-height:1.15;letter-spacing:1px;
@@ -542,7 +540,7 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .lt-shine{position:absolute;top:0;bottom:0;left:-40%;width:35%;z-index:3;pointer-events:none;opacity:0;
   background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,.0) 20%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 80%,transparent 100%)}
 .ov-lt.in .lt-shine{animation:ltShine .9s .5s cubic-bezier(.3,.6,.3,1) both}
-.ov-lt.in .lt-emb img{animation:ltEmb .6s .28s cubic-bezier(.2,1.4,.4,1) both}
+.ov-lt.in .lt-on{animation:ltEmb .6s .28s cubic-bezier(.2,1.4,.4,1) both}
 .ov-lt.in .lt-num{animation:ltDrop .5s .44s cubic-bezier(.2,1.3,.4,1) both}
 .ov-lt.in .lt-nm{animation:ltFocus .55s .5s cubic-bezier(.2,.8,.2,1) both}
 .ov-lt.in .lt-ym{animation:ltUp .4s .58s cubic-bezier(.2,.8,.2,1) both}
@@ -551,16 +549,16 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 @keyframes ltDrop{0%{opacity:0;transform:translateY(-28px) scale(1.3)}100%{opacity:1;transform:none}}
 @keyframes ltFocus{0%{opacity:0;filter:blur(10px);letter-spacing:14px}100%{opacity:1;filter:blur(0);letter-spacing:2px}}
 /* 入れ替わり */
-.ov-lt.swapout .lt-body,.ov-lt.swapout .lt-emb img{animation:ltSwapOut .2s cubic-bezier(.6,0,.8,.2) both}
+.ov-lt.swapout .lt-body,.ov-lt.swapout .lt-ord{animation:ltSwapOut .2s cubic-bezier(.6,0,.8,.2) both}
 .ov-lt.swapin .lt-body{animation:ltSwapIn .42s cubic-bezier(.2,1.2,.4,1) both}
-.ov-lt.swapin .lt-emb img{animation:ltSwapIn .42s .05s cubic-bezier(.2,1.2,.4,1) both}
+.ov-lt.swapin .lt-on{animation:ltSwapIn .42s .05s cubic-bezier(.2,1.2,.4,1) both}
 .ov-lt.swapin .lt-bar{animation:ltFlash .5s ease-out both}
 .ov-lt.swapin .lt-shine{animation:ltShine .7s .15s cubic-bezier(.3,.6,.3,1) both}
 @keyframes ltSwapOut{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-26px)}}
 @keyframes ltSwapIn{0%{opacity:0;transform:translateY(30px)}100%{opacity:1;transform:none}}
 @keyframes ltFlash{0%{filter:brightness(2.2)}100%{filter:none}}
 /* 消える */
-.ov-lt.out .lt-body,.ov-lt.out .lt-emb{animation:ltSink .18s cubic-bezier(.6,0,.8,.2) both}
+.ov-lt.out .lt-body,.ov-lt.out .lt-ord{animation:ltSink .18s cubic-bezier(.6,0,.8,.2) both}
 @keyframes ltSink{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(18px)}}
 
 /* ── スタメン（チーム用アプリから。画面のまん中）── */
@@ -884,10 +882,8 @@ if(/[?&]lt=1/.test(location.search)){
 <!-- チーム用アプリ（/team/）から出す選手の名前（左下）-->
 <div class="ov-ltw" id="ov-ltw"><div class="ov-lt" id="ov-lt">
   <span class="lt-bar"></span><span class="lt-shine"></span>
-  <!-- 打順：いちばん左に大きな数字の札（スマホで小さく見ても分かるように）-->
-  <div class="lt-ord" id="lt-ord"><span class="lt-on" id="lt-on"></span><span class="lt-os" id="lt-os"></span></div>
-  <!-- ロゴ：右の奥にうっすら -->
-  <div class="lt-emb" id="lt-emb"><img id="lt-logo" alt=""></div>
+  <!-- いちばん左：チームのロゴ。その上に打順の数字だけを大きく（スマホで小さく見ても分かるように）-->
+  <div class="lt-ord" id="lt-ord"><img class="lt-ol" id="lt-logo" alt=""><span class="lt-on" id="lt-on"></span></div>
   <div class="lt-body">
     <div class="lt-top"><span class="lt-team" id="lt-team"></span><span class="lt-role" id="lt-role"></span></div>
     <div class="lt-main"><span class="lt-nmw"><span class="lt-ym" id="lt-ym"></span><span class="lt-nm" id="lt-nm"></span></span>
@@ -1989,9 +1985,9 @@ function _ltFill(el, d){
     var role=[]; if(p.pos && _POS_L[p.pos]) role.push(_en ? _POS_SE[p.pos] : _POS_L[p.pos]);   // 英語は 2B・CF のように短く
     set('lt-role', role.join('　'));
     var ordOn = !!p.order && !p.ordOnly;
-    g('lt-ord').classList.toggle('off', !ordOn);
+    g('lt-ord').classList.toggle('has', ordOn);
+    el.classList.toggle('noord', !ordOn);
     set('lt-on', ordOn ? String(p.order) : '');
-    set('lt-os', ordOn ? (_en ? (_ordE(p.order).replace(/^\d+/, '')) : '番') : '');
     set('lt-num', p.num || '');
     set('lt-ym', _en ? _romaji(p.yomi) : (p.yomi||''));
     set('lt-nm', p.name||'');
@@ -2001,7 +1997,7 @@ function _ltFill(el, d){
     var img=g('lt-logo');
     if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
     // ロゴがあるときはロゴだけ。ないときはチーム名の札を出す
-    g('lt-team').style.display = '';   // ロゴはうっすら後ろに出すので、チーム名はいつも出す
+    g('lt-team').style.display = 'none';   // チーム名は出さない（左のロゴで分かる）
     // 長い名前は文字を小さくして収める（見えていなくても大きさは測れる）
     var nm=g('lt-nm'); nm.style.fontSize='';
     for(var px=52; px>=30 && nm.scrollWidth>nm.clientWidth+1; px-=2){ nm.style.fontSize=px+'px'; }
