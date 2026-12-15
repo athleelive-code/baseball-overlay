@@ -458,8 +458,9 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .ov-lt.in{animation:ltRevealL .5s cubic-bezier(.2,.8,.2,1) both}
 .ov-ltw.pos-br .ov-lt.in{animation-name:ltRevealR}
 .ov-lt.in .lt-bar{animation:ltBar .62s cubic-bezier(.2,.8,.2,1) both}
-.ov-lt.in .lt-emb,.ov-lt.in .lt-top,.ov-lt.in .lt-main{animation:ltUp .45s cubic-bezier(.2,.8,.2,1) both}
-.ov-lt.in .lt-emb{animation-delay:.3s}
+.ov-lt.in .lt-top,.ov-lt.in .lt-main{animation:ltUp .45s cubic-bezier(.2,.8,.2,1) both}
+.ov-lt.in .lt-emb{animation:ltEmbBg .8s .3s ease-out both}
+@keyframes ltEmbBg{0%{opacity:0}100%{opacity:.2}}
 .ov-lt.in .lt-top{animation-delay:.34s}
 .ov-lt.in .lt-main{animation-delay:.42s}
 .ov-lt.out{animation:ltHideL .46s cubic-bezier(.6,0,.6,1) both}
@@ -470,10 +471,18 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 @keyframes ltUp{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:none}}
 @keyframes ltHideL{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}35%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}100%{clip-path:polygon(0 0,0 0,0 100%,0 100%);opacity:.5}}
 @keyframes ltHideR{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}35%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:1}100%{clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%);opacity:.5}}
-.lt-emb{flex:none;width:112px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);padding:8px}
-.lt-emb img{max-width:100%;max-height:96px;object-fit:contain}
+.lt-emb{position:absolute;top:0;bottom:0;right:0;width:46%;display:flex;align-items:center;justify-content:flex-end;
+  padding:4px 10px 4px 0;pointer-events:none;z-index:0;opacity:.2;overflow:hidden}
+.lt-emb img{height:150%;max-width:100%;object-fit:contain;transform:translateX(12%);filter:blur(3px)}   /* ぼんやりと */
+.lt-body,.lt-ord{position:relative;z-index:1}
 .ov-lt.nologo .lt-emb{display:none}
 .lt-body{flex:1;min-width:0;padding:10px 22px 12px 18px}
+.lt-ord{flex:none;width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--lt-col,#c8102e);color:#fff;border-left:1px solid rgba(255,255,255,.2)}
+.lt-ord.off{display:none}
+.lt-on{font-size:88px;font-weight:700;line-height:.95;font-variant-numeric:tabular-nums;
+  text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.lt-os{font-size:26px;font-weight:900;line-height:1.1;letter-spacing:2px}
 .lt-top{display:flex;align-items:center;gap:16px;white-space:nowrap}
 /* チーム名は、配信をスマホで見ても読めるように、チームの色の帯に白い太字でのせる */
 .lt-team{font-size:30px;font-weight:900;color:#fff;line-height:1.15;letter-spacing:1px;
@@ -875,6 +884,9 @@ if(/[?&]lt=1/.test(location.search)){
 <!-- チーム用アプリ（/team/）から出す選手の名前（左下）-->
 <div class="ov-ltw" id="ov-ltw"><div class="ov-lt" id="ov-lt">
   <span class="lt-bar"></span><span class="lt-shine"></span>
+  <!-- 打順：いちばん左に大きな数字の札（スマホで小さく見ても分かるように）-->
+  <div class="lt-ord" id="lt-ord"><span class="lt-on" id="lt-on"></span><span class="lt-os" id="lt-os"></span></div>
+  <!-- ロゴ：右の奥にうっすら -->
   <div class="lt-emb" id="lt-emb"><img id="lt-logo" alt=""></div>
   <div class="lt-body">
     <div class="lt-top"><span class="lt-team" id="lt-team"></span><span class="lt-role" id="lt-role"></span></div>
@@ -1973,8 +1985,13 @@ function _ltFill(el, d){
     el.style.setProperty('--lt-col', t.col);
     set('lt-team', t.name);
     var _en=_lang()==='en';
-    var role=[]; if(p.order) role.push(_en ? _ordE(p.order) : p.order+'番'); if(p.pos && _POS_L[p.pos]) role.push(_en ? _POS_SE[p.pos] : _POS_L[p.pos]);   // 英語は 2B・CF のように短く
+    // 打順は左の大きな札に出す（上の段は守備位置だけ）
+    var role=[]; if(p.pos && _POS_L[p.pos]) role.push(_en ? _POS_SE[p.pos] : _POS_L[p.pos]);   // 英語は 2B・CF のように短く
     set('lt-role', role.join('　'));
+    var ordOn = !!p.order && !p.ordOnly;
+    g('lt-ord').classList.toggle('off', !ordOn);
+    set('lt-on', ordOn ? String(p.order) : '');
+    set('lt-os', ordOn ? (_en ? (_ordE(p.order).replace(/^\d+/, '')) : '番') : '');
     set('lt-num', p.num || '');
     set('lt-ym', _en ? _romaji(p.yomi) : (p.yomi||''));
     set('lt-nm', p.name||'');
@@ -1984,7 +2001,7 @@ function _ltFill(el, d){
     var img=g('lt-logo');
     if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
     // ロゴがあるときはロゴだけ。ないときはチーム名の札を出す
-    g('lt-team').style.display = t.logo ? 'none' : '';
+    g('lt-team').style.display = '';   // ロゴはうっすら後ろに出すので、チーム名はいつも出す
     // 長い名前は文字を小さくして収める（見えていなくても大きさは測れる）
     var nm=g('lt-nm'); nm.style.fontSize='';
     for(var px=52; px>=30 && nm.scrollWidth>nm.clientWidth+1; px-=2){ nm.style.fontSize=px+'px'; }
