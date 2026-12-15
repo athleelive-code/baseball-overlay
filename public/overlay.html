@@ -1144,7 +1144,11 @@ function applyState(s){
     if(s.ltOn===false){ var lu=g('ov-lu'); if(lu) lu.classList.remove('on'); var df=g('ov-df'); if(df) df.classList.remove('on'); }
   })();
   _chgCheck(_ltState, s);
-  _ltState=s;   // 選手の名前・スタメンを出すときのチーム名・色に使う
+  // チームの色・英語／日本語が変わったら、出ている選手名もすぐ出し直す
+  var _colChanged = !!(_ltState && (_ltState.awayColor!==s.awayColor || _ltState.homeColor!==s.homeColor || _ltState.btl!==s.btl));
+  _ltState=s;
+  // チームの色が変わったら、出ている選手名にもすぐ反映する
+  if(_colChanged){ var _lt=g('ov-lt'); if(_ltLast && !_ltLast.local && _lt && _lt.classList.contains('in')) _ltFill(_lt, _ltLast); }   // 選手の名前・スタメンを出すときのチーム名・色に使う
   _sbtPaint(); _langPaint();
   _ordPaint(s);
   _applyLtLayout(s);
@@ -1741,7 +1745,8 @@ var _btByTeam={};
 function _btPick(x){
   if(!x) return null;
   var full = _ltState && _ltState.nameMode === 'full';
-  var nm = full ? (x.full || x.name || '') : (x.sei || (x.full !== undefined ? '' : x.name) || '');
+  var nm = full ? (x.full || x.name || '')
+                 : (x.sei || (x.full ? String(x.full).trim().split(/[\s　]+/)[0] : '') || (x.full !== undefined ? '' : String(x.name || '').trim().split(/[\s　]+/)[0]));
   return {name:nm, num:x.num || ''};
 }
 function _btView(bt){ return bt ? {p:_btPick(bt.p), c:_btPick(bt.c), tn:bt.tn||''} : null; }
@@ -1927,11 +1932,9 @@ function _sbtPaint(){
   var def = s ? (s.top!==false ? 'home' : 'away') : '';
   // 出す順番：①チーム用アプリが知らせてきたバッテリー ②メンバー表の守備位置（投・捕）
   //           ③かんたんスコアで手入力したもの（選手を登録していないチーム用）
-  var bt = def ? _btView(_btByTeam[def]) : null;
-  if(!bt || !bt.p){
-    var r = s && s.rbt && s.rbt[def];
-    if(r && r.p) bt = {p:r.p, c:r.c || null, tn:''};
-  }
+  // かんたんスコアがサーバーの名簿から作ったバッテリーを先に使う（いつも今の「苗字だけ／フルネーム」の設定で届く）
+  var r = s && s.rbt && s.rbt[def];
+  var bt = (r && r.p) ? {p:r.p, c:r.c || null, tn:''} : (def ? _btView(_btByTeam[def]) : null);
   var m = s && s.obt && s.obt[def];
   if((!bt || !bt.p) && m && (m.pn || m.pm)){
     bt = {p:{name:m.pm||'', num:m.pn||''}, c:(m.cn||m.cm) ? {name:m.cm||'', num:m.cn||''} : null, tn:''};
@@ -1960,7 +1963,8 @@ function _btHide(){ var b=g('ov-bt'); if(b) b.classList.remove('on','swap'); }
 // バッターのチーム（batTeam）の相手のバッテリーを出す。swap＝出ている途中の差し替え
 function _btPaint(defTeam, swap){
   var b=g('ov-bt'); if(!b) return;
-  var bt=_btView(_btByTeam[defTeam]);
+  var rs=_ltState && _ltState.rbt && _ltState.rbt[defTeam];
+  var bt=(rs && rs.p) ? {p:rs.p, c:rs.c || null, tn:''} : _btView(_btByTeam[defTeam]);
   if(!bt || !bt.p){ _btHide(); return; }
   var t=_teamLook(defTeam, bt.tn);
   b.style.setProperty('--bt-col', t.col);
