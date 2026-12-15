@@ -473,7 +473,8 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
   padding-right:26px;visibility:hidden}
 /* 右下に出すときも、色の帯は左はしに置く */
 /* チームの色の帯（ふだんは端の細い帯。出るときに横いっぱいに伸びてから戻る）*/
-.lt-bar{position:absolute;top:0;bottom:0;left:0;width:8px;background:var(--lt-col,#c8102e);z-index:2}
+/* 左はしの色の縦線は使わない（打順の斜めの札がチームの色なので）。切りかえ中に縦線だけが一瞬見えるのを防ぐ */
+.lt-bar{display:none}
 .ov-lt.in,.ov-lt.out{visibility:visible}
 .ov-lt.in{animation:ltRevealL .5s cubic-bezier(.2,.8,.2,1) both}
 .ov-ltw.pos-br .ov-lt.in{animation-name:ltRevealR}
