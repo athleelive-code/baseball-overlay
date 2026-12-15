@@ -910,7 +910,7 @@ if(/[?&]lt=1/.test(location.search)){
 </div>
   <!-- チェンジのあとの「次の攻撃」（打者の名前と同じ場所に出す）-->
   <div class="ov-nx" id="ov-nx">
-    <div class="nx-hd"><span class="nx-t" id="nx-t">次の攻撃</span><span class="nx-s" id="nx-s"></span></div>
+    <div class="nx-hd"><span class="nx-t" id="nx-t">NEXT UP</span><span class="nx-s" id="nx-s"></span></div>
     <div class="nx-rows" id="nx-rows"></div>
   </div>
 </div>
@@ -1855,7 +1855,7 @@ function _chgStart(s, prev){
     _chgAt(t, function(){
       var nx=g('ov-nx');
       nx.style.setProperty('--lt-col', _teamLook(side, tn).col);
-      set('nx-t', en ? 'NEXT UP' : '次の攻撃');
+      set('nx-t', 'NEXT UP');   // 日本語のときも NEXT UP
       set('nx-s', tn);
       var box=g('nx-rows'); box.innerHTML='';
       list.forEach(function(p){
