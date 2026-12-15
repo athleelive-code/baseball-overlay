@@ -400,7 +400,7 @@ body.cooling .ov-bat-wrap{ opacity:0; pointer-events:none; transition:opacity .4
 .ov-b-hist .h.reach{background:rgba(245,197,24,.92);color:#1a1400}
 
 /* ── 3アウトチェンジの演出（かんたんスコア）──────────────────────────
-   スコア表の下にするっと伸びて、①アスリーライブのCM ②「この回はこの3人から」と次の3人を1人ずつ
+   スコア表の下にするっと伸びて、①アスリーライブのCM ②「次の攻撃」と次の3人を1人ずつ
    ③閉じて先頭バッターの名前へ、の順に進む。次の打者の1球目が入ったら途中でもすぐ閉じる */
 .ov-chg{max-height:0;overflow:hidden;transition:max-height .55s cubic-bezier(.2,.8,.2,1);border-top:0 solid #c8102e}
 .ov-chg.on{max-height:320px;border-top-width:3px}
@@ -427,7 +427,7 @@ body.chgcm .chg-ath img{animation:chgLogo .7s .25s cubic-bezier(.2,1.3,.4,1) bot
   left:calc(var(--ex,96) * 1%);top:calc(var(--ey,4) * 1%);width:calc(var(--ew,12) * 1vw);
   transform:translate(calc(var(--ex,96) * -1%),calc(var(--ey,4) * -1%));filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
 .ov-evlogo.on{display:block}
-/* チェンジのあとの「この回はこの3人から」：右下（打者の名前と同じ場所）に、名前テロップと同じ形で */
+/* チェンジのあとの「次の攻撃」：右下（打者の名前と同じ場所）に、名前テロップと同じ形で */
 .ov-nx{position:absolute;bottom:0;right:0;min-width:600px;box-sizing:border-box;background:rgba(12,16,30,.9);border-radius:10px;
   overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.35);visibility:hidden;opacity:0;transform:translateY(12px);
   transition:opacity .3s,transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s .35s}
@@ -908,9 +908,9 @@ if(/[?&]lt=1/.test(location.search)){
   <!-- 右はし：背番号 -->
   <div class="lt-numw"><small>NO.</small><span class="lt-num" id="lt-num"></span></div>
 </div>
-  <!-- チェンジのあとの「この回はこの3人から」（打者の名前と同じ場所に出す）-->
+  <!-- チェンジのあとの「次の攻撃」（打者の名前と同じ場所に出す）-->
   <div class="ov-nx" id="ov-nx">
-    <div class="nx-hd"><span class="nx-t" id="nx-t">この回は この3人から</span><span class="nx-s" id="nx-s"></span></div>
+    <div class="nx-hd"><span class="nx-t" id="nx-t">次の攻撃</span><span class="nx-s" id="nx-s"></span></div>
     <div class="nx-rows" id="nx-rows"></div>
   </div>
 </div>
@@ -1828,7 +1828,7 @@ function _chgEnd(noPaint){
   }, CHG_GAP_SEC*1000));
 }
 // 流れ：① スコア表を開いて、終わった回の点を光らせる（5秒）
-//       ② 開いたまま、スコア表の下に「この回はこの3人から」と次の3人が1人ずつ
+//       ② 開いたまま、スコア表の下に「次の攻撃」と次の3人が1人ずつ
 //       ③ スコア表を閉じて、アスリーライブのCM
 //       ④ 閉じて、5秒おいて右下に先頭バッターの名前
 function _chgStart(s, prev){
@@ -1855,7 +1855,7 @@ function _chgStart(s, prev){
     _chgAt(t, function(){
       var nx=g('ov-nx');
       nx.style.setProperty('--lt-col', _teamLook(side, tn).col);
-      set('nx-t', en ? 'NEXT UP' : 'この回は この3人から');
+      set('nx-t', en ? 'NEXT UP' : '次の攻撃');
       set('nx-s', tn);
       var box=g('nx-rows'); box.innerHTML='';
       list.forEach(function(p){
