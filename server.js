@@ -24,6 +24,8 @@ app.get('/roster-pc.html',          (req, res) => res.redirect('/roster/'));
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    // フォントは中身が変わらないので長く持たせる（配信画面を開き直すたびに読み込まない）
+    if (filePath.endsWith('.woff2')) res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
   }
 }));
 // 最初に開くのは、かんたんスコア（簡易版）。本体は /ctrl/ から
