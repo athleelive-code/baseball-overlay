@@ -33,10 +33,17 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 
 /* 上のバー */
 .bar{display:flex;align-items:center;gap:var(--gap);font-size:.7em;color:#8b949e;padding:0 .2em}
+/* 上の段：チーム名と「先攻／後攻」をここにまとめる（チームの大きな枠は出さない）*/
+.bartn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.4em;font-weight:900;color:#e6edf3}
+.bartn b{color:#f5c518;margin-left:.4em}
+.bartn small{color:#8b949e;font-size:.7em;margin-left:.4em}
+.barlogo{height:2.2em;width:auto;max-width:3.5em;object-fit:contain;flex:none}
+#wsmsg:empty{display:none}
+#teambox{display:none}
 .dot{width:.7em;height:.7em;border-radius:50%;background:#6e7681;flex:none}
 .dot.on{background:#3fb950}.dot.off{background:#f85149}
 .bar .sp{flex:1}
-.team{display:flex;align-items:center;gap:.6em;margin-top:var(--gap);padding:.5em .6em;
+.team{display:flex;align-items:center;gap:.6em;margin-top:4px;padding:.3em .6em;
   background:#161b22;border:1px solid #30363d;border-left:.35em solid #c8102e;border-radius:.6em}
 .team.home{border-left-color:#1a56a0}
 .team.out{border-left-color:#6e7681}
@@ -46,7 +53,7 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .row .show.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .row .edit{flex:none;width:var(--tap);min-width:var(--tap);padding:0;font-size:1.1em;color:#8b949e}
 .lineup.off{background:#21262d;border-color:#30363d;color:#6e7681}
-.team .tn{font-size:1.3em;font-weight:800;line-height:1.2;word-break:break-all}
+.team .tn{font-size:1.15em;font-weight:800;line-height:1.2;word-break:break-all}
 
 /* 選手の行 */
 .list{display:flex;flex-direction:column;gap:var(--gap)}
@@ -60,6 +67,7 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .who .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .who .warn{display:block;font-size:.65em;color:#f5c518;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .airnote{font-size:.72em;color:#9ec5ff;margin:.5em .2em 0;line-height:1.5}
+.airnote:empty{display:none}
 .who .ym{display:block;font-size:.65em;color:#8b949e;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .show{flex:none;width:3.4em;padding:0;font-size:1.3em;font-weight:700;line-height:1;background:#16263f;border-color:#2d4a7a;color:#9ec5ff}
 .row .show.on{background:#f5c518;border-color:#f5c518;color:#111}
@@ -177,6 +185,10 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   border:2px dashed #6e7681;border-radius:.6em;color:#8b949e;font-size:.8em;font-weight:700}
 .benchdrop.drop{border-color:#f5c518;color:#f5c518}
 #pv-tog{width:100%;margin-top:var(--gap);font-size:.75em;font-weight:700;min-height:var(--tap)}
+/* プレビューを出しているときは「隠す」をプレビューの右下に重ねる（打順1〜9をなるべく1画面に入れるため）*/
+.pv{position:sticky}
+.pv.on #pv-tog{position:absolute;right:.35em;bottom:calc(var(--gap) + .35em);width:auto;margin:0;padding:0 .9em;
+  background:rgba(13,17,23,.85);border-color:#6e7681}
 </style>
 <body>
 <!-- はじめて開いたときの同意（同意するまでほかは使えない）-->
@@ -197,7 +209,7 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 </div>
 
 <div class="bar">
-  <span class="dot" id="dot"></span><span id="wsmsg">接続中…</span>
+  <span class="dot" id="dot"></span><img class="barlogo" id="barlogo" alt="" hidden><span class="bartn" id="bartn"></span><span id="wsmsg">接続中…</span>
   <span class="sp"></span>
   <button id="b-sec">表示 8秒</button>
 </div>
@@ -220,15 +232,18 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   </div>
 
   <div class="airnote" id="airnote"></div>
-  <div class="hd lookhd">配信での名前の出し方</div>
-  <div class="disps" id="disps">
-    <button data-disp="name">名前を出す</button>
-    <button data-disp="order">打順だけ</button>
-    <button data-disp="none">出さない</button>
-  </div>
-  <div class="note looknote" id="disp-note"></div>
-  <div class="hd">スタメン（打順）</div>
-  <div class="note">打順の数字を<b>長押し</b>（緑の枠が出るまで）して上下に動かすと打順を入れかえ、動かさずに離すと選手交代です。9番より下に動かすと控えに戻ります。</div>
+  <!-- 配信での名前の出し方：まだ選んでいないときはここ（上）に出し、選んだら下のほうへ動かす
+       （プレビューと打順1〜9を、なるべくスクロールせずに見られるように）-->
+  <div id="disp-top"><div id="dispsec">
+    <div class="hd lookhd">配信での名前の出し方</div>
+    <div class="disps" id="disps">
+      <button data-disp="name">名前を出す</button>
+      <button data-disp="order">打順だけ</button>
+      <button data-disp="none">出さない</button>
+    </div>
+    <div class="note looknote" id="disp-note"></div>
+  </div></div>
+  <div class="hd" style="margin-top:var(--gap)">スタメン（打順）</div>
   <div class="list" id="starters"></div>
   <div class="benchdrop" id="benchdrop" data-slot="0" hidden>ここに入れると控えに戻ります</div>
   <div style="height:var(--sep)"></div>
@@ -255,6 +270,7 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
     記入用のオーダー表：<a href="order-sheet.pdf" target="_blank" style="color:#9ec5ff">PDF</a>／<a href="sheet.html" target="_blank" style="color:#9ec5ff">印刷用ページ</a>
   </div>
 
+  <div id="disp-bottom"></div>
   <div class="hd lookhd">チームの色とロゴ</div>
   <div class="note looknote">配信画面の選手名・スタメン・バッテリーに使う、チームの色とロゴです。決めるとすぐ配信画面に反映されます。</div>
   <div class="look">
@@ -379,12 +395,19 @@ function paint(){
   tg.textContent = SIDE ? '今の試合：' + (SIDE === 'home' ? '後攻' : '先攻') : '今の試合には出ていません（選手の登録はできます）';
   tg.className = 'tg' + (SIDE ? ' on' : '');
   g('tn').textContent = teamName();
-  g('airnote').textContent = seiOnly()
-    ? '配信には苗字だけが出ます。名前は「山田 太郎」のように、苗字と名前の間にスペースを入れてください。'
-    : '配信にはフルネームが出ます。';
+  var bt = g('bartn'); bt.textContent = teamName();
+  var sd = document.createElement(SIDE ? 'b' : 'small');
+  sd.textContent = SIDE ? (SIDE === 'home' ? '後攻' : '先攻') : '試合外';
+  bt.appendChild(sd);
+  // 直してほしいことがあるときだけ出す（いつも出していると、打順1〜9が画面の下へ押し出されるため）
+  g('airnote').textContent = (seiOnly() && T.players.some(noSpace))
+    ? '⚠ 配信には苗字だけが出ます。名前は「山田 太郎」のように、苗字と名前の間にスペースを入れてください。'
+    : '';
   g('teambox').className = 'team ' + (SIDE || 'out');
   var lg = SIDE ? INFO.logo[SIDE] : '';
   if(lg){ g('logo').src = lg; g('logo').hidden = false; } else { g('logo').hidden = true; }
+  var blg = lg || LOOK.logo;
+  if(blg){ g('barlogo').src = blg; g('barlogo').hidden = false; } else { g('barlogo').hidden = true; }
 
   var h = '';
   for(var n = 1; n <= 9; n++){
@@ -892,6 +915,9 @@ var DISP_NOTE = {
 };
 function dispPaint(){
   var d = curDisp();
+  // 一度選んだら（かんたんスコアで切りかえたときも）、下のほうへ動かす
+  var sec = g('dispsec'), to = g(LOOK.disp ? 'disp-bottom' : 'disp-top');
+  if(sec && to && sec.parentNode !== to) to.appendChild(sec);
   Array.prototype.forEach.call(document.querySelectorAll('[data-disp]'), function(b){
     b.className = b.getAttribute('data-disp') === d ? 'on' : '';
   });
@@ -967,7 +993,7 @@ function connect(){
   try{ ws = new WebSocket(url); }catch(e){ setTimeout(connect, 2000); return; }
   ws.onopen = function(){
     g('dot').className = 'dot on';
-    g('wsmsg').textContent = 'つながっています';
+    g('wsmsg').textContent = '';   // つながっているときは緑の点だけ（文字は出さない）
     // この端末の登録を送る（サーバーがもっと新しいものを持っていれば、そちらが返ってくる）
     if(T.at) send();
     BT_LAST = '';
@@ -1235,7 +1261,8 @@ function pvFit(){
 function pvPaint(){
   var box = g('pvbox'), f = g('pvf');
   box.hidden = !PV_ON;
-  g('pv-tog').textContent = PV_ON ? '■ 名前のプレビューを隠す' : '▶ 名前のプレビューを見る';
+  g('pv-tog').textContent = PV_ON ? '■ 隠す' : '▶ 名前のプレビューを見る';
+  g('pv').classList.toggle('on', PV_ON);
   if(PV_ON){
     if(!f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/overlay.html?simple=1&lt=1';
     pvFit();
