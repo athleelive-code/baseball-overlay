@@ -1776,7 +1776,9 @@ function _chgCheck(prev, s){
   if(!s._simple || !prev) return;
   var a=_halfNo(prev), b=_halfNo(s);
   var fresh = !s.b && !s.s && !s.o && !(s.r && (s.r[1]||s.r[2]||s.r[3]));
-  if(b===a+1 && fresh && s.chgOn!==false && !(s.gameEnd && s.gameEnd.on) && prev.gameId===s.gameId){ _chgStart(s, prev); return; }
+  // 3アウトでのチェンジだけ（手で替えたときは chgSeq が進まないので出さない。古いかんたんスコアは chgSeq が無いのでこれまでどおり）
+  var byOuts = (s.chgSeq===undefined) || (Number(s.chgSeq)||0) > (Number(prev.chgSeq)||0);
+  if(b===a+1 && fresh && byOuts && s.chgOn!==false && !(s.gameEnd && s.gameEnd.on) && prev.gameId===s.gameId){ _chgStart(s, prev); return; }
   // 演出中に、次の打者の1球目が入った・回が戻った・試合が終わった → すぐ閉じて先頭バッターへ
   if(_chg.run && (b!==a || !fresh || s.chgOn===false || (s.gameEnd && s.gameEnd.on))) _chgEnd(true);   // 名前はこのあと新しい状態で出す
 }
