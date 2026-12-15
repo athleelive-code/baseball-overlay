@@ -260,6 +260,8 @@ button:active{background:#30363d}
   font-size:.8em;font-weight:900;color:#111;background:#f5c518;border-radius:.5em;text-decoration:none;padding:0 .6em}
 .reg .rlogo{min-width:var(--tap);display:flex;align-items:center;justify-content:center}
 .reg .rlogo img{height:1.8em;width:auto;max-width:3em;object-fit:contain}
+.reg .rshow{flex:none;min-height:var(--tap);border-radius:.4em;background:#0d1117}
+.reg .rshow:empty{min-width:0;width:0;background:none}
 #reg-copyall{font-size:.8em}
 .wipe{font-size:.8em;color:#f85149;margin-top:var(--sep)}
 .nmode{display:flex;gap:var(--gap)}
@@ -508,8 +510,8 @@ button:active{background:#30363d}
       <label>投 #<input id="obt-home-pn" inputmode="numeric" maxlength="3"></label><input id="obt-home-pm" placeholder="名前（なくてよい）" maxlength="10">
       <label>捕 #<input id="obt-home-cn" inputmode="numeric" maxlength="3"></label><input id="obt-home-cm" placeholder="名前（なくてよい）" maxlength="10"></div>
 
-    <div class="sh">チームのロゴ</div>
-    <div class="note">下の「大会の参加チーム」の「ロゴ」で、チームごとに1回登録すれば、スコア・選手名・スタメン表・チームのアプリのすべてに出ます。</div>
+    <div class="sh">チームの色とロゴ</div>
+    <div class="note">チームの色とロゴは、各チームのチーム用アプリ（選手登録）のいちばん下の「チームの色とロゴ」で決めます。決めるとすぐ、スコア・選手名・スタメン表に出ます。下の「大会の参加チーム」の一覧にも小さく出ます。</div>
     <div class="nmode">
       <button id="logo-1" data-logoon="1">ロゴを出す</button>
       <button id="logo-0" data-logoon="0">ロゴを出さない</button>
@@ -1009,6 +1011,8 @@ function broadcast(){
       b:S.b, s:S.s, o:S.o,
       r:{1:S.r[1], 2:S.r[2], 3:S.r[3]},
       aab:S.aab, hnm:S.hnm, aid:S.aid || '', hid:S.hid || '', nameMode:S.nameMode === 'full' ? 'full' : 'sei',
+      // チームの色（チーム用アプリで決めたもの。決めていなければ配信画面のいつもの色）
+      awayColor:teamCol(S.aid), homeColor:teamCol(S.hid),
       ltPos:S.ltPos || 'br', ltSize:Number(S.ltSize) || 1, ltLift:Number(S.ltLift) || 0,
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
       bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null, btl:S.btl === 'ja' ? 'ja' : 'en',
@@ -1090,6 +1094,8 @@ function connect(){
         REG = {at:Number(d.at) || 0, list:d.list};
         try{ localStorage.setItem(REG_KEY, JSON.stringify(REG)); }catch(e2){}
         if(!g('share').hidden) paintShare();
+        // チーム用アプリで色やロゴが変わったら、配信画面にもすぐ届ける
+        broadcast(); sendTeamCfg();
       }
     }catch(err){}
   };
@@ -1378,6 +1384,8 @@ if(REG.at && Date.now() - REG.at > 60 * 24 * 60 * 60 * 1000){
 }
 function teamUrl(id){ return location.origin + '/team/?id=' + id; }
 function regById(id){ for(var i = 0; i < REG.list.length; i++) if(REG.list[i].id === id) return REG.list[i]; return null; }
+// チーム用アプリで決めたチームの色（#から始まる色だけ受け付ける）
+function teamCol(id){ var t = id && regById(id); return t && /^#[0-9a-fA-F]{6}$/.test(t.col || '') ? t.col : undefined; }
 function regSend(){
   if(!ws || ws.readyState !== 1) return;
   try{ ws.send(JSON.stringify({_teams:true, at:REG.at, list:REG.list})); }catch(e){}
@@ -1422,7 +1430,8 @@ function paintShare(){
     return '<div class="reg"><button class="n" data-rren="' + t.id + '" aria-label="チーム名を直す"><span class="nt">' + esc(t.name) + '</span><span class="pen">✎</span></button>' +
       '<a class="ropen" href="' + esc(teamUrl(t.id)) + '" target="_blank" rel="noopener">開く</a>' +
       '<button data-rqr="' + t.id + '">QR</button>' +
-      '<button class="rlogo" data-rlogo="' + t.id + '">' + (t.logo ? '<img src="' + t.logo + '" alt="">' : 'ロゴ') + '</button>' +
+      '<span class="rlogo rshow" title="ロゴと色はチーム用アプリで決めます"' + (teamCol(t.id) ? ' style="box-shadow:inset 0 -4px 0 ' + teamCol(t.id) + '"' : '') + '>' +
+        (t.logo ? '<img src="' + t.logo + '" alt="">' : '') + '</span>' +
       '<button class="del" data-rdel="' + t.id + '">消す</button></div>';
   }).join('') : '<div class="note">まだ登録がありません</div>';
   g('reg-copyall').hidden = !REG.list.length;

@@ -121,6 +121,21 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 .choose[hidden]{display:none}
 .choose{display:flex;flex-direction:column;gap:var(--sep);margin-top:2em}
 .choose button{font-size:1.2em;font-weight:800;padding:1em}
+/* チームの色とロゴ */
+.look{display:flex;align-items:center;gap:var(--gap,8px)}
+.lookpv{flex:none;width:96px;height:96px;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:#0d1117;border:2px solid #30363d;box-shadow:inset 0 -8px 0 var(--tcol,#30363d);color:#8b949e;font-size:13px}
+.lookpv img{max-width:84%;max-height:78%;object-fit:contain}
+.lookbtns{flex:1;display:flex;flex-direction:column;gap:8px}
+.lookbtn{min-height:48px;display:flex;align-items:center;justify-content:center;border:1px solid #30363d;border-radius:10px;
+  background:#21262d;color:#e6edf3;font-size:15px;font-weight:700;cursor:pointer}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:16px}
+.cols button{min-height:48px;border-radius:10px;border:3px solid transparent;font-size:12px;font-weight:800;color:#fff;
+  text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.cols button.on{border-color:#fff;box-shadow:0 0 0 2px #f5c518}
+.colcus{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;margin-top:8px;padding:0 12px;
+  border:1px solid #30363d;border-radius:10px;background:#21262d;font-size:15px;font-weight:700}
+.colcus input{width:56px;height:40px;border:0;background:none;padding:0}
 </style>
 </head>
 <style>
@@ -200,6 +215,18 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
     記入用のオーダー表：<a href="order-sheet.pdf" target="_blank" style="color:#9ec5ff">PDF</a>／<a href="sheet.html" target="_blank" style="color:#9ec5ff">印刷用ページ</a>
   </div>
 
+  <div class="hd">チームの色とロゴ</div>
+  <div class="note">配信画面のスコア表・選手名・スタメンに使う、チームの色とロゴです。決めるとすぐ配信画面に反映されます。</div>
+  <div class="look">
+    <div class="lookpv" id="look-pv"><span id="look-pvlogo">ロゴなし</span></div>
+    <div class="lookbtns">
+      <label class="lookbtn">ロゴの画像をえらぶ<input type="file" id="look-file" accept="image/*" hidden></label>
+      <button class="lookbtn" id="look-del">ロゴを外す</button>
+    </div>
+  </div>
+  <div class="cols" id="look-cols"></div>
+  <label class="colcus">ほかの色をえらぶ<input type="color" id="look-col"></label>
+
   <div class="hd">使い方</div>
   <div class="note">
     ・打順の数字（控えは ≡）を長押し → 緑の枠が出たら「つかんだ」しるしです<br>
@@ -259,6 +286,8 @@ function numSort(a, b){ return (Number(a.num) || 999) - (Number(b.num) || 999); 
 
 // 試合の情報（コントローラーから届く）と、大会の参加チーム一覧（かんたんスコアから届く）
 var INFO = {aab:'先攻', hnm:'後攻', mySide:null, nameMode:'sei', logo:{away:'', home:''}};
+// 自分のチームの色とロゴ（大会の参加チーム一覧の、自分の行）
+var LOOK = {col:'', logo:''};
 
 // ── 配信に出す名前 ─────────────────────────────────────────────────────
 // 大会の設定が「苗字だけ」なら、スペースの前（苗字）だけを配信に送る。フルネームは送らない。
@@ -804,6 +833,60 @@ function sendBattery(force){
   BT_LAST = key;
   try{ ws.send(key); }catch(e){}
 }
+// ── チームの色とロゴ（サーバーの参加チーム一覧に入れる。かんたんスコア・配信画面にすぐ届く）──
+var LOOK_COLS = [['赤','#c8102e'],['えんじ','#8b1a2b'],['橙','#e8620c'],['黄','#d9a400'],['緑','#1b7a3a'],
+                 ['水色','#1f8fd6'],['青','#1a56a0'],['紺','#14275e'],['紫','#5b2a86'],['黒','#222222']];
+function lookSend(part){
+  if(!ws || ws.readyState !== 1){ toast('つながっていません。少し待ってからもう一度どうぞ'); return false; }
+  try{ ws.send(JSON.stringify(Object.assign({_teamlook:true, id:ID}, part))); }catch(e){ return false; }
+  return true;
+}
+function lookPaint(){
+  var pv = g('look-pv'); if(!pv) return;
+  pv.style.setProperty('--tcol', LOOK.col || '#30363d');
+  var box = g('look-pvlogo');
+  box.innerHTML = '';
+  if(LOOK.logo){ var im = document.createElement('img'); im.src = LOOK.logo; im.alt = 'チームのロゴ'; box.appendChild(im); }
+  else box.textContent = 'ロゴなし';
+  g('look-del').hidden = !LOOK.logo;
+  var cols = g('look-cols');
+  if(!cols.children.length){
+    LOOK_COLS.forEach(function(c){
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = c[0]; b.style.background = c[1];
+      b.setAttribute('data-col', c[1]); b.setAttribute('aria-label', 'チームの色を' + c[0] + 'にする');
+      b.addEventListener('click', function(){ if(lookSend({col:c[1]})){ LOOK.col = c[1]; lookPaint(); toast('チームの色を「' + c[0] + '」にしました'); } });
+      cols.appendChild(b);
+    });
+  }
+  Array.prototype.forEach.call(cols.children, function(b){ b.className = b.getAttribute('data-col') === LOOK.col ? 'on' : ''; });
+  g('look-col').value = LOOK.col || '#c8102e';
+}
+g('look-col').addEventListener('change', function(){
+  var c = this.value;
+  if(lookSend({col:c})){ LOOK.col = c; lookPaint(); toast('チームの色を変えました'); }
+});
+g('look-file').addEventListener('change', function(){
+  var f = this.files && this.files[0]; this.value = '';
+  if(!f) return;
+  var url = URL.createObjectURL(f), im = new Image();
+  im.onload = function(){
+    // 送る量を減らすため、縦横400までに小さくする（背景が透明なロゴはそのまま透明に）
+    var k = Math.min(1, 400 / im.naturalWidth, 400 / im.naturalHeight);
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    var data = c.toDataURL('image/png');
+    if(lookSend({logo:data})){ LOOK.logo = data; lookPaint(); toast('ロゴを登録しました'); }
+  };
+  im.onerror = function(){ URL.revokeObjectURL(url); toast('この画像は開けませんでした'); };
+  im.src = url;
+});
+g('look-del').addEventListener('click', function(){
+  if(!confirm('ロゴを外しますか？')) return;
+  if(lookSend({logo:''})){ LOOK.logo = ''; lookPaint(); toast('ロゴを外しました'); }
+});
+
 function connect(){
   var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?team=1&id=' + ID;
   try{ ws = new WebSocket(url); }catch(e){ setTimeout(connect, 2000); return; }
@@ -865,7 +948,10 @@ function connect(){
     if(d._teams && Array.isArray(d.list)){
       // 大会の一覧から消された（大会が終わった）チーム：この端末の登録も消す
       if(d.known === false){ gone(); return; }
-      d.list.forEach(function(t){ if(t && t.id === ID && t.name){ MYNAME = t.name; } });
+      d.list.forEach(function(t){
+        if(t && t.id === ID){ if(t.name) MYNAME = t.name; LOOK.col = t.col || ''; LOOK.logo = t.logo || ''; }
+      });
+      lookPaint();
       try{ localStorage.setItem('athlee-team-name-' + ID, MYNAME); }catch(e){}
       document.title = (MYNAME || 'チーム') + '｜AthleeLive';
       SIDE = findSide();

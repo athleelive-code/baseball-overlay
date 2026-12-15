@@ -544,11 +544,42 @@ wss.on('connection', (ws, req) => {
       if (ws.role === 'op' && Array.isArray(d.list)) {
         const at = Number(d.at) || 0;
         if (at < teamListAt) ws.send(teamList);          // 古い一覧なら、新しいほうを返す
-        else if (at > teamListAt) setTeamList(text, at);
+        else if (at > teamListAt) {
+          // チームの色とロゴはチーム用アプリで決めるので、かんたんスコアの一覧に無ければ今のものを残す
+          let prev = [];
+          try { prev = JSON.parse(teamList || '{}').list || []; } catch (e) {}
+          let changed = false;
+          d.list.forEach((row) => {
+            const old = row && prev.find((p) => p && p.id === row.id);
+            if (!old) return;
+            ['col', 'logo'].forEach((k) => { if (old[k] && !row[k]) { row[k] = old[k]; changed = true; } });
+          });
+          setTeamList(changed ? JSON.stringify(d) : text, at);
+        }
       }
       return;
     }
     if (d && d._req === 'teams') { const t = teamsFor(ws); if (t) ws.send(t); }
+
+    // ── チームの色とロゴ：チーム用アプリから、自分のチームの分だけ受け付けて一覧に入れる ──
+    if (d && d._teamlook) {
+      if (ws.role !== 'team' || d.id !== ws.teamId || !teamList) return;
+      let obj = null;
+      try { obj = JSON.parse(teamList); } catch (e) { return; }
+      const row = (obj.list || []).find((t) => t && t.id === ws.teamId);
+      if (!row) return;
+      if ('col' in d) {
+        if (typeof d.col === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.col)) row.col = d.col; else delete row.col;
+      }
+      if ('logo' in d) {
+        if (typeof d.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(d.logo) && d.logo.length < 1500000) row.logo = d.logo;
+        else delete row.logo;
+      }
+      const now = Math.max(Date.now(), teamListAt + 1);
+      obj.at = now;
+      setTeamList(JSON.stringify(obj), now);
+      return;
+    }
 
     // ── 選手の登録：自分のチームの分だけ受け付け、同じチームの画面にだけ送る ──
     if (d && d._teamapp) {
