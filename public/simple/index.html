@@ -221,6 +221,14 @@ button:active{background:#30363d}
 .srow2 input{flex:1;min-width:0;min-height:var(--tap);font-family:inherit;font-size:16px;color:#e6edf3;
   background:#0d1117;border:1px solid #30363d;border-radius:.5em;padding:0 .6em}
 .pick2{display:flex;align-items:center;gap:var(--gap)}
+/* 大会ロゴ */
+.evrow{display:flex;align-items:center;gap:var(--gap)}
+.evpv{flex:none;width:calc(var(--tap) * 2);height:calc(var(--tap) * 1.3);display:flex;align-items:center;justify-content:center;
+  background:repeating-conic-gradient(#30363d 0 25%,#21262d 0 50%) 0 0/16px 16px;border-radius:.4em;font-size:.75em;color:#8b949e;overflow:hidden}
+.evpv img{max-width:100%;max-height:100%;object-fit:contain}
+.evsl{display:flex;align-items:center;gap:var(--gap);font-size:.85em;font-weight:800}
+.evsl input{flex:1;min-width:0;height:var(--tap);accent-color:#f5c518}
+.evsl span{flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
 /* CMのバナーの一覧 */
 .sub-h{font-size:.95em;font-weight:900;color:#e6edf3;margin-top:.2em}
 .cmlist{display:flex;flex-direction:column;gap:var(--gap)}
@@ -453,6 +461,27 @@ button:active{background:#30363d}
       <label class="cmadd">＋ バナー画像を追加<input type="file" id="cm-file" accept="image/*" hidden></label>
       <button id="cm-ath">＋ アスリーライブ（文字）</button>
     </div>
+
+    <div class="sh">大会ロゴ</div>
+    <div class="note">大会のロゴを、配信画面の好きな場所に出しっぱなしにできます。場所はボタンで大まかに決めてから、「横」「縦」で細かく動かせます。動かすと配信画面もすぐ動きます。</div>
+    <div class="evrow">
+      <div class="evpv" id="ev-pv">ロゴなし</div>
+      <label class="cmadd">ロゴ画像をえらぶ<input type="file" id="ev-file" accept="image/*" hidden></label>
+    </div>
+    <div class="nmode">
+      <button id="ev-on-1" data-evon="1">出す</button>
+      <button id="ev-on-0" data-evon="0">出さない</button>
+    </div>
+    <div class="nmode">
+      <button data-evpos="96,4">右上</button>
+      <button data-evpos="50,3">上中央</button>
+      <button data-evpos="3,96">左下</button>
+      <button data-evpos="96,96">右下</button>
+    </div>
+    <label class="evsl">横<input type="range" id="ev-x" min="0" max="100" step="1"><span id="ev-xv"></span></label>
+    <label class="evsl">縦<input type="range" id="ev-y" min="0" max="100" step="1"><span id="ev-yv"></span></label>
+    <label class="evsl">大きさ<input type="range" id="ev-w" min="4" max="40" step="1"><span id="ev-wv"></span></label>
+    <button id="ev-del">ロゴを消す</button>
 
     <div class="sh">打席が変わったら自動で出す</div>
     <div class="note">ボタンを押すたびに「出さない → 打順だけ → 名前を自動」と切りかわります。「打順だけ」は「3番」のように打順だけ、「名前を自動」はチーム用アプリに登録した、その打順の選手の名前を出します（登録がない打順は打順だけ）。打順は、次の打者・三振・アウト・四球で進み、「1つ戻す」で戻ります。ずれたら −／＋ で直してください。</div>
@@ -1032,6 +1061,7 @@ function connect(){
     sendTeamCfg();
     rosterReq();
     cmSend();
+    if(EV.at) evSend();
     try{ ws.send(JSON.stringify({_req:'teams'})); }catch(e){}
   };
   ws.onclose = function(){
@@ -1406,6 +1436,7 @@ function paintShare(){
   g('chg-1').className = S.chgOn !== false ? 'on' : '';
   g('chg-0').className = S.chgOn === false ? 'on' : '';
   cmPaint();
+  evPaint();
   g('lton-1').className = S.ltOn !== false ? 'on' : '';
   g('lton-0').className = S.ltOn === false ? 'on' : '';
   g('ltatk-1').className = S.ltAtk !== false ? 'on' : '';
@@ -1643,6 +1674,69 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-chg]'), function(b
     toast(S.chgOn ? 'チェンジのときにCMと次の3人を出します' : 'チェンジのときの演出を出しません');
   });
 });
+// ── 大会ロゴ（配信画面の好きな場所に出しっぱなし）─────────────────────────
+// 画像は試合の状態（S）に入れず別に保存し、変えたときとつながったときだけ配信画面へ送る
+var EV_KEY = 'athlee-simple-evlogo';
+var EV = {at:0, img:'', on:true, x:96, y:4, w:12};
+try{ var _ev = JSON.parse(localStorage.getItem(EV_KEY) || 'null'); if(_ev && typeof _ev === 'object') EV = Object.assign(EV, _ev); }catch(e){}
+var _evT = null;
+function evSave(now){
+  EV.at = Date.now();
+  if(_evT){ clearTimeout(_evT); _evT = null; }
+  var go = function(){
+    try{ localStorage.setItem(EV_KEY, JSON.stringify(EV)); }catch(e){ toast('保存できませんでした（画像が大きすぎるかもしれません）'); }
+    evSend();
+  };
+  if(now) go(); else _evT = setTimeout(go, 120);   // つまみを動かしている間は送りすぎない
+  evPaint();
+}
+function evSend(){
+  if(!ws || ws.readyState !== 1) return;
+  try{ ws.send(JSON.stringify({_evlogo:true, at:EV.at, img:EV.img, on:EV.on, x:EV.x, y:EV.y, w:EV.w})); }catch(e){}
+}
+function evPaint(){
+  var pv = g('ev-pv'); if(!pv) return;
+  pv.innerHTML = '';
+  if(EV.img){ var im = document.createElement('img'); im.src = EV.img; im.alt = '大会ロゴ'; pv.appendChild(im); }
+  else pv.textContent = 'ロゴなし';
+  g('ev-on-1').className = EV.on ? 'on' : '';
+  g('ev-on-0').className = EV.on ? '' : 'on';
+  g('ev-x').value = EV.x; g('ev-y').value = EV.y; g('ev-w').value = EV.w;
+  g('ev-xv').textContent = EV.x + '%'; g('ev-yv').textContent = EV.y + '%'; g('ev-wv').textContent = EV.w + '%';
+  g('ev-del').hidden = !EV.img;
+}
+g('ev-file').addEventListener('change', function(){
+  var f = this.files && this.files[0]; this.value = '';
+  if(!f) return;
+  var url = URL.createObjectURL(f), im = new Image();
+  im.onload = function(){
+    var k = Math.min(1, 800 / im.naturalWidth, 800 / im.naturalHeight);
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    EV.img = c.toDataURL(/jpe?g/.test(f.type) ? 'image/jpeg' : 'image/png', .92);
+    EV.on = true;
+    evSave(true);
+    toast('大会ロゴを出しました');
+  };
+  im.onerror = function(){ URL.revokeObjectURL(url); toast('この画像は開けませんでした'); };
+  im.src = url;
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-evon]'), function(b){
+  tap(b, function(){ EV.on = b.getAttribute('data-evon') === '1'; evSave(true); });
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-evpos]'), function(b){
+  tap(b, function(){ var xy = b.getAttribute('data-evpos').split(','); EV.x = Number(xy[0]); EV.y = Number(xy[1]); evSave(true); });
+});
+[['ev-x','x'],['ev-y','y'],['ev-w','w']].forEach(function(a){
+  g(a[0]).addEventListener('input', function(){ EV[a[1]] = Number(this.value); evSave(false); });
+});
+tap(g('ev-del'), function(){
+  if(!confirm('大会ロゴを消しますか？')) return;
+  EV.img = ''; evSave(true);
+});
+
 // ── チェンジのときのCM（バナー）────────────────────────────────────
 // 画像は大きいので、試合の状態（S）には入れず別に保存し、変えたときとつながったときだけ配信画面へ送る
 var CM_KEY = 'athlee-simple-cm';

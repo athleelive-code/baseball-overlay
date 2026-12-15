@@ -422,6 +422,11 @@ body.cooling .ov-bat-wrap{ opacity:0; pointer-events:none; transition:opacity .4
 body.simple.chgcm .chg-cm{display:flex;animation:sbtIn .5s cubic-bezier(.2,1.2,.4,1) both}
 body.simple.chgcm .ov-sbt,body.simple.chgcm .ov-sbs{display:none!important}
 body.chgcm .chg-ath img{animation:chgLogo .7s .25s cubic-bezier(.2,1.3,.4,1) both}
+/* 大会ロゴ：画面の横・縦の割合で置く（端に寄せても、はみ出さない）*/
+.ov-evlogo{position:fixed;z-index:30;display:none;height:auto;pointer-events:none;
+  left:calc(var(--ex,96) * 1%);top:calc(var(--ey,4) * 1%);width:calc(var(--ew,12) * 1vw);
+  transform:translate(calc(var(--ex,96) * -1%),calc(var(--ey,4) * -1%));filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.ov-evlogo.on{display:block}
 /* チェンジのあとの「この回はこの3人から」：右下（打者の名前と同じ場所）に、名前テロップと同じ形で */
 .ov-nx{position:absolute;bottom:0;right:0;min-width:600px;box-sizing:border-box;background:rgba(12,16,30,.9);border-radius:10px;
   overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.35);visibility:hidden;opacity:0;transform:translateY(12px);
@@ -886,6 +891,8 @@ if(/[?&]lt=1/.test(location.search)){
 </div>
 
 <!-- チーム用アプリ（/team/）から出す選手の名前（左下）-->
+<!-- 大会ロゴ（かんたんスコアで登録。好きな場所に出しっぱなし）-->
+<img class="ov-evlogo" id="ov-evlogo" alt="">
 <div class="ov-ltw" id="ov-ltw"><div class="ov-lt" id="ov-lt">
   <span class="lt-bar"></span><span class="lt-shine"></span>
   <!-- 左はし：打順（チームの色の斜めの札）-->
@@ -2104,6 +2111,15 @@ try{
   var _tl = JSON.parse(localStorage.getItem('bb_teamlogos')||'null');
   if(_tl && typeof _tl==='object'){ _teamLogos.away=_tl.away||''; _teamLogos.home=_tl.home||''; }
 }catch(e){}
+function applyEvLogo(d){
+  var el=g('ov-evlogo'); if(!el) return;
+  var n=function(v, a, b, def){ v=Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : def; };
+  el.style.setProperty('--ex', n(d.x, 0, 100, 96));
+  el.style.setProperty('--ey', n(d.y, 0, 100, 4));
+  el.style.setProperty('--ew', n(d.w, 2, 60, 12));
+  if(d.img){ if(el.getAttribute('src')!==d.img) el.src=d.img; } else el.removeAttribute('src');
+  el.classList.toggle('on', !!(d.on!==false && d.img));
+}
 function applyTeamCfg(d){
   _teamLogos.away = d.away || '';
   _teamLogos.home = d.home || '';
@@ -2539,7 +2555,7 @@ function connectWS(){
   if(_wsTimer){clearTimeout(_wsTimer);_wsTimer=null;}
   try{
     ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?overlay=1');
-    ws.onopen=()=>{_wsStatus('WS●','#1a5a1a');try{ws.send(JSON.stringify({_req:'state'}));ws.send(JSON.stringify({_req:'adcfg'}));ws.send(JSON.stringify({_req:'chgcm'}));ws.send(JSON.stringify({_req:'teamcfg'}));ws.send(JSON.stringify({_req:'hist'}));}catch(e){}};
+    ws.onopen=()=>{_wsStatus('WS●','#1a5a1a');try{ws.send(JSON.stringify({_req:'state'}));ws.send(JSON.stringify({_req:'adcfg'}));ws.send(JSON.stringify({_req:'chgcm'}));ws.send(JSON.stringify({_req:'evlogo'}));ws.send(JSON.stringify({_req:'teamcfg'}));ws.send(JSON.stringify({_req:'hist'}));}catch(e){}};
     ws.onmessage=e=>{
       const h=t=>{
         try{
@@ -2550,6 +2566,7 @@ function connectWS(){
           if(d && d._adcfg){ applyAdCfg(d); return; }
           // チェンジのときのCM（かんたんスコアで登録したバナー）
           if(d && d._chgcm){ if(Array.isArray(d.list)) CHG_LIST = d.list; return; }
+          if(d && d._evlogo){ applyEvLogo(d); return; }
           // チームエンブレム設定（コントローラーから）
           if(d && d._teamcfg){ applyTeamCfg(d); return; }
           // チーム用アプリ（/team/）からの選手の名前・スタメン

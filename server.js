@@ -371,7 +371,8 @@ const LAST_STATE_TTL = 12 * 60 * 60 * 1000;
 // 別の端末で開いたオーバーレイには何も出ない。試合をまたいで残しておきたいので
 // 有効期限は付けない（サーバーが眠って起き直したときは消える）。
 let lastAdCfg = null;
-let lastChgCm = null, lastChgCmAt = 0;   // チェンジのときのCM（かんたんスコアで登録したバナー）
+let lastChgCm = null, lastChgCmAt = 0;
+let lastEvLogo = null, lastEvLogoAt = 0;   // 大会ロゴ（かんたんスコアで登録）   // チェンジのときのCM（かんたんスコアで登録したバナー）
 let lastAdCfgAt = 0;
 let lastTeamCfg = null;
 // 守っているチームのバッテリー（チーム用アプリが投手・捕手を入れたときに送る）。
@@ -478,6 +479,7 @@ wss.on('connection', (ws, req) => {
   }
   if (lastAdCfg)   ws.send(lastAdCfg);
   if (lastChgCm)   ws.send(lastChgCm);
+  if (lastEvLogo)  ws.send(lastEvLogo);
   if (lastTeamCfg) ws.send(lastTeamCfg);
   if (lastBattery.away) ws.send(lastBattery.away);
   if (lastBattery.home) ws.send(lastBattery.home);
@@ -519,6 +521,11 @@ wss.on('connection', (ws, req) => {
       if (!lastChgCm || at >= lastChgCmAt) { lastChgCm = text; lastChgCmAt = at; }
     }
     if (d && d._req === 'chgcm' && lastChgCm) ws.send(lastChgCm);
+    if (d && d._evlogo) {
+      const at = Number(d.at) || 0;
+      if (!lastEvLogo || at >= lastEvLogoAt) { lastEvLogo = text; lastEvLogoAt = at; }
+    }
+    if (d && d._req === 'evlogo' && lastEvLogo) ws.send(lastEvLogo);
     if (d && d._teamcfg) lastTeamCfg = text;
     if (d && d._battery && (d.team === 'away' || d.team === 'home')) lastBattery[d.team] = text;
     // 問い合わせには、預かっているものをその場で返す。
