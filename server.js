@@ -462,6 +462,7 @@ const lastBattery = { away: null, home: null };
 const DATA_FILE = path.join(__dirname, 'data', 'teams.json');
 let teamList = null;          // {_teams:true, at, list:[{id, name}]} の文字列
 let teamListAt = 0;
+const teamChg = {};           // id → {_teamchg:true, id, items}（選手交代の記録。かんたんスコアの「出す」ボタンに使う）
 const teamPlayers = {};       // id → {_teamapp:true, id, at, players} の文字列
 const teamPlayersAt = {};
 try {
@@ -683,9 +684,19 @@ wss.on('connection', (ws, req) => {
       });
       return;
     }
+    // ── 選手交代の記録：チーム用アプリから自分のチームの分だけ受け付け、かんたんスコアにだけ送る ──
+    if (d && d._teamchg) {
+      if (ws.role !== 'team' || d.id !== ws.teamId || !Array.isArray(d.items)) return;
+      teamChg[d.id] = JSON.stringify({ _teamchg: true, id: d.id, items: d.items.slice(-20) });
+      wss.clients.forEach((c) => { if (c.readyState === 1 && c.role === 'op') c.send(teamChg[d.id]); });
+      return;
+    }
     // かんたんスコアからの「このチームの選手をください」（この試合のチームの名前を自動で出すため）
     if (d && d._req === 'roster') {
-      if (ws.role === 'op' && Array.isArray(d.ids)) d.ids.forEach((id) => { if (teamPlayers[id]) ws.send(teamPlayers[id]); });
+      if (ws.role === 'op' && Array.isArray(d.ids)) d.ids.forEach((id) => {
+        if (teamPlayers[id]) ws.send(teamPlayers[id]);
+        if (teamChg[id]) ws.send(teamChg[id]);
+      });
       return;
     }
     if (d && d._req === 'teamapp') {

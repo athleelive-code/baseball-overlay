@@ -276,6 +276,7 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 .mlog ol{margin:.5em 0 0;padding-left:1.4em;display:flex;flex-direction:column;gap:.35em}
 .mlog li{font-size:.92em;line-height:1.45}
 .mlog li small{color:#8b949e}
+.mlog .ck{font-size:.8em;background:#f5c518;color:#111;border-radius:.3em;padding:.05em .35em;margin-right:.2em}
 .mlog .none{font-size:.8em;color:#6e7681;margin-top:.4em}
 /* 画面を開いているときは、お知らせを下の大きいボタンに重ねない */
 .mode:not([hidden]) ~ .toast{bottom:calc(var(--tap) * 1.25 + 2.2em + env(safe-area-inset-bottom))}
@@ -1193,6 +1194,7 @@ function connect(){
       ws.send(JSON.stringify({_req:'state'}));
       ws.send(JSON.stringify({_req:'teamcfg'}));
     }catch(e){}
+    chgSend();
   };
   ws.onclose = function(){
     g('dot').className = 'dot off';
@@ -1213,6 +1215,7 @@ function connect(){
       if(LT_ON && (d.ltOn === false || (INFO.half && INFO.half !== half && d.ltAtk !== false))){ LT_ON = ''; clearTimeout(LT_TIMER); }
       if(d.ltOn === false){ LU_ON = false; clearTimeout(LU_TIMER); DF_ON = false; clearTimeout(DF_TIMER); }
       sendBattery();
+      INFO.bo = d.bo || null;
       INFO.half = half; INFO.top = d.top !== false; INFO.ltOn = d.ltOn !== false; INFO.ltAtk = d.ltAtk !== false;
       var side = findSide();
       if(side !== SIDE){
@@ -1291,7 +1294,8 @@ document.addEventListener('click', function(ev){
   if((a = b.getAttribute('data-show')) !== null) return showPlayer(a);
   if(b.hasAttribute('data-bulkok')) return bulkOk();
   if(b.hasAttribute('data-scanok')) return scanOk();
-  if(b.hasAttribute('data-close')) return closeSheet();
+  if((a = b.getAttribute('data-kind')) !== null) return kindSet(a);
+  if(b.hasAttribute('data-close')){ closeSheet(); if(KIND_Q.length) setTimeout(kindAsk, 300); return; }
 });
 g('b-add').onclick = function(){ editPlayer(''); };
 g('b-bulk').onclick = bulk;
@@ -1457,7 +1461,7 @@ function chgSave(){
   try{ localStorage.setItem(CHG_KEY(), JSON.stringify(CHG)); }catch(e){}
 }
 function chgBase(){ PREV_PL = JSON.parse(JSON.stringify(T.players)); }
-function who(p){ return p ? {id:p.id, name:p.name || '', num:p.num || ''} : null; }
+function who(p){ return p ? {id:p.id, name:p.name || '', num:p.num || '', yomi:p.yomi || '', gr:p.gr || ''} : null; }
 function chgRecord(){
   var before = PREV_PL, after = T.players;
   if(JSON.stringify(before) === JSON.stringify(after)) return;
@@ -1491,9 +1495,59 @@ function chgRecord(){
     add = add.filter(function(r){ return r.k !== 'ord'; });
     add.unshift({k:'ords', list:ords.sort(function(x, y){ return x.to - y.to; }).map(function(r){ return {who:r.who, to:r.to}; })});
   }
-  add.forEach(function(r){ r.t = now; r.done = false; CHG.push(r); });
+  var ask = [];
+  add.forEach(function(r, i){
+    r.t = now; r.done = false; r.id = now.toString(36) + i; r.side = SIDE || '';
+    // 交代の種類（配信の札・アナウンスに使う）。わかるものは自動で決め、わからないものだけ聞く
+    if(r.k === 'sub' && SIDE){ r.kind = subKind(r); if(!r.kind) ask.push(r.id); }
+    if(r.k === 'pos' && SIDE) r.kind = '守備位置の変更';
+    CHG.push(r);
+  });
   chgSave();
   chgBase();
+  chgSend();
+  if(ask.length){ KIND_Q = KIND_Q.concat(ask); setTimeout(kindAsk, 600); }
+}
+// 交代の種類を決める：ピッチャーに入った → ピッチャー交代／守っている側 → 守備交代／
+// 攻めている側で、いまの打者の打順 → 代打。それ以外（代打か代走か）は聞く
+function subKind(r){
+  if(r.pos === '1') return 'ピッチャー交代';
+  if(SIDE !== atkSide()) return '守備交代';
+  if(INFO.bo && Number(INFO.bo[SIDE]) === r.n) return '代打';
+  return '';
+}
+var KIND_Q = [];
+function chgById(id){ for(var i = 0; i < CHG.length; i++) if(CHG[i].id === id) return CHG[i]; return null; }
+function kindAsk(){
+  if(!g('sheet').hidden) return;          // ほかの画面を開いているときは、閉じてから聞く
+  var r = null;
+  while(KIND_Q.length && !(r = chgById(KIND_Q[0]))) KIND_Q.shift();
+  if(!r) return;
+  var h = '<h3>この交代は？</h3><div class="note" style="font-size:.95em;color:#e6edf3">' + chgText(r) + '</div>';
+  [['代打','打席に入る選手が変わった'],['代走','塁にいる走者が変わった'],['守備交代','守りにつくときの交代']].forEach(function(k){
+    h += '<button class="pick" data-kind="' + k[0] + '"><span class="tag">' + k[0] + '</span><span>' + k[1] + '</span></button>';
+  });
+  h += '<button data-kind="prep">試合前の入れかえ（配信には出さない）</button>';
+  sheet(h);
+}
+function kindSet(k){
+  var r = chgById(KIND_Q.shift());
+  if(r){ r.kind = k; chgSave(); chgSend(); }
+  closeSheet(); modePaint();
+  if(KIND_Q.length) setTimeout(kindAsk, 300);
+}
+// かんたんスコア（配信する人）に、出せる交代を知らせる。出すタイミングは配信する人が決める
+function chgSend(){
+  if(!ID || !ws || ws.readyState !== 1) return;
+  var since = Date.now() - 8 * 60 * 60 * 1000;
+  var items = CHG.filter(function(r){
+    return r.side && r.kind && r.kind !== 'prep' && r.t > since && (r.k === 'sub' || r.k === 'pos');
+  }).slice(-20).map(function(r){
+    return r.k === 'sub'
+      ? {id:r.id, t:r.t, k:'sub', kind:r.kind, n:r.n, pos:r.pos || '', inn:r.inn, out:r.out}
+      : {id:r.id, t:r.t, k:'pos', kind:r.kind, who:r.who, from:r.from, to:r.to};
+  });
+  try{ ws.send(JSON.stringify({_teamchg:true, id:ID, items:items})); }catch(e){}
 }
 function chgName(x){
   if(!x) return '';
@@ -1501,10 +1555,11 @@ function chgName(x){
 }
 // 記録を、場内アナウンスで読み上げるような言い方の1行にする
 function chgText(r){
+  var kt = r.kind && r.kind !== 'prep' && r.kind !== '守備位置の変更' ? '<b class="ck">' + r.kind + '</b> ' : '';
   if(r.k === 'sub'){
     var ps = r.pos ? '（' + POS_L[r.pos] + '）' : '';
-    return r.out ? r.n + '番 ' + chgName(r.out) + ' に代わって ' + chgName(r.inn) + ps
-                 : r.n + '番に ' + chgName(r.inn) + ps;
+    return kt + (r.out ? r.n + '番 ' + chgName(r.out) + ' に代わって ' + chgName(r.inn) + ps
+                 : r.n + '番に ' + chgName(r.inn) + ps);
   }
   if(r.k === 'pos') return (r.from ? POS_L[r.from] + 'の ' : '') + chgName(r.who) + ' → ' + (r.to ? POS_L[r.to] : '守備から外れる');
   if(r.k === 'ord') return chgName(r.who) + ' ' + r.from + '番 → ' + r.to + '番';
@@ -1616,7 +1671,7 @@ function modePaint(){
 function modeUndo(){
   var u = M_UNDO.pop(); if(!u) return;
   T.players = u.players; CHG.length = Math.min(CHG.length, u.chg); chgSave();
-  changed(true);
+  changed(true); chgSend();
   toast('1つ戻しました');
 }
 // 守備の画面で、選手を守備位置 k に置いた

@@ -498,6 +498,17 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
   clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)}
 .ov-lt.noord .lt-ord{width:34px;padding:0}
 .ov-lt.noord .lt-ord *{display:none}
+/* 大きなロゴ：打順の札のうらに少し隠れて、すけて見える */
+.lt-ord{position:relative;z-index:2}
+.lt-body,.lt-numw{position:relative;z-index:1}
+.lt-blg{position:absolute;z-index:0;left:62px;top:50%;width:150px;height:150px;object-fit:contain;
+  transform:translateY(-50%) rotate(-8deg);opacity:.3;pointer-events:none}
+.ov-lt.noord .lt-blg{left:-6px}
+.ov-lt.nologo .lt-blg{display:none}
+.ov-lt.in .lt-blg{animation:ltBlg .6s ease-out .25s both}
+@keyframes ltBlg{0%{opacity:0;transform:translateY(-50%) translateX(-30px) rotate(-8deg)}100%{opacity:.3;transform:translateY(-50%) rotate(-8deg)}}
+/* 大きいロゴを出すので、下の段の小さいロゴは出さない */
+.lt-sub .lt-slg{display:none}
 .lt-on{font-size:40px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
 .lt-os{font-size:20px;font-weight:900;margin-top:12px}
 .lt-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -505,6 +516,12 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .lt-nm{font-size:56px;font-weight:900;color:#fff;line-height:1.05;white-space:nowrap;letter-spacing:2px;overflow:hidden;min-width:0}
 .lt-ym{flex:none;font-size:16px;font-weight:700;color:rgba(255,255,255,.6);letter-spacing:3px;white-space:nowrap}
 .lt-ym:empty{display:none}
+/* 選手交代のときの札（代打・代走・守備交代・ピッチャー交代）と、下の段の「← 出ていく選手」*/
+.lt-tag{flex:none;align-self:center;font-size:24px;font-weight:900;line-height:1;color:#111;background:#f5c518;
+  border-radius:6px;padding:7px 11px 6px;letter-spacing:1px}
+.lt-tag:empty{display:none}
+.lt-tag.pit{background:#ff5a5f;color:#fff}
+.lt-out{color:rgba(255,255,255,.6);font-weight:700}
 .lt-sub{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:800;color:rgba(255,255,255,.82);white-space:nowrap;min-width:0}
 .lt-sub>span:empty{display:none}
 .lt-slg{width:30px;height:30px;object-fit:contain;flex:none;margin-right:-2px}
@@ -907,11 +924,13 @@ if(/[?&]lt=1/.test(location.search)){
 <img class="ov-evlogo" id="ov-evlogo" alt="">
 <div class="ov-ltw" id="ov-ltw"><div class="ov-lt" id="ov-lt">
   <span class="lt-bar"></span><span class="lt-shine"></span>
+  <!-- チームのロゴ（大きく。打順の札のうらから少しのぞく、すけた感じ）-->
+  <img class="lt-blg" id="lt-blogo" alt="">
   <!-- 左はし：打順（チームの色の斜めの札）-->
   <div class="lt-ord" id="lt-ord"><span class="lt-on" id="lt-on"></span><span class="lt-os" id="lt-os"></span></div>
   <div class="lt-body">
-    <div class="lt-nmrow"><span class="lt-nm" id="lt-nm"></span><span class="lt-ym" id="lt-ym"></span></div>
-    <div class="lt-sub"><img class="lt-slg" id="lt-logo" alt=""><span class="lt-team" id="lt-team"></span><i class="dot"></i><span class="lt-role" id="lt-role"></span><i class="dot"></i><span class="lt-gr" id="lt-gr"></span></div>
+    <div class="lt-nmrow"><span class="lt-tag" id="lt-tag"></span><span class="lt-nm" id="lt-nm"></span><span class="lt-ym" id="lt-ym"></span></div>
+    <div class="lt-sub"><img class="lt-slg" id="lt-logo" alt=""><span class="lt-team" id="lt-team"></span><i class="dot"></i><span class="lt-role" id="lt-role"></span><i class="dot"></i><span class="lt-gr" id="lt-gr"></span><i class="dot"></i><span class="lt-out" id="lt-out"></span></div>
   </div>
   <!-- 右はし：背番号 -->
   <div class="lt-numw"><small>NO.</small><span class="lt-num" id="lt-num"></span></div>
@@ -1743,6 +1762,7 @@ function _ltAllowed(d){
   if(d.test) return true;
   var s=_ltState; if(!s) return true;
   if(s.ltOn===false) return false;
+  if(d.sub) return true;       // 選手交代は、かんたんスコアで配信する人が押したときだけ出る（守っている側も出せる）
   if(s.ltAtk!==false && d.team && d.team!==_ltAtkSide()) return false;
   return true;
 }
@@ -2044,6 +2064,10 @@ function _ltFill(el, d){
     set('lt-ym', _en ? _romaji(p.yomi) : (p.yomi||''));
     set('lt-nm', p.name||'');
     set('lt-gr', p.gr ? (_en ? 'Gr.'+p.gr : p.gr+'年') : '');
+    // 選手交代のとき：名前の前に札、下の段に出ていく選手
+    var _TAG_E={'代打':'PH','代走':'PR','守備交代':'SUB','ピッチャー交代':'NEW P','選手交代':'SUB'};
+    var tg=g('lt-tag'); tg.textContent = p.tag ? (_en ? (_TAG_E[p.tag]||'SUB') : p.tag) : ''; tg.classList.toggle('pit', p.tag==='ピッチャー交代');
+    set('lt-out', p.out ? (_en ? 'for '+p.out : '← '+p.out) : '');
     // 打順だけ（名前のないチーム）：名前のところに大きく「3番」、下の段は「バッター」
     if(p.ordOnly){ set('lt-gr', ''); set('lt-role', _en ? 'BATTER' : 'バッター'); set('lt-nm', _en ? _ordE(p.order) : p.order+'番'); }
     // 項目のあいだの点：空の項目のとなりには出さない
@@ -2054,6 +2078,7 @@ function _ltFill(el, d){
     });
     var img=g('lt-logo');
     if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
+    var big=g('lt-blogo'); if(t.logo) big.src=t.logo; else big.removeAttribute('src');
     // ロゴがあるときはロゴだけ。ないときはチーム名の札を出す
     // チーム名は、テロップの上のタブに出す
     // 長い名前は文字を小さくして収める（見えていなくても大きさは測れる）

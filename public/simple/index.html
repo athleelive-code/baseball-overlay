@@ -52,6 +52,27 @@ button:active{background:#30363d}
 .bar button{font-size:1em;font-weight:900;padding:.4em .5em;border-radius:.5em;flex:none;
   min-height:clamp(56px,7.5vh,72px);border-width:2px;background:#30363d;border-color:#8b949e;color:#fff}
 .bar #b-maxinn{background:#f5c518;border-color:#f5c518;color:#111}
+.bar #b-subs{background:#e8620c;border-color:#ffb27a;color:#fff}
+.bar #b-subs[hidden]{display:none}
+/* 選手交代：チーム用アプリで交代すると、ここに「出す」ボタンが並ぶ。
+   押したら出し終わりとして消える。押さなくても、攻守が替わったら消える */
+.subs{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.78);display:flex;align-items:flex-end;justify-content:center}
+.subs[hidden]{display:none}
+.subs-box{width:min(34em,100%);max-height:90%;overflow:auto;background:#161b22;border-top:3px solid #e8620c;border-radius:.9em .9em 0 0;
+  padding:1em 1em calc(1em + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:var(--sep)}
+.subs-hd{display:flex;align-items:center;gap:var(--gap)}
+.subs-hd b{flex:1;font-size:1.2em;font-weight:900}
+.subs-hd button{min-height:var(--tap);font-weight:900;padding:0 1em}
+.subi{border:1px solid #30363d;border-radius:.7em;padding:.7em;display:flex;flex-direction:column;gap:var(--gap);background:#0d1117}
+.subi-t{font-size:.9em;color:#8b949e;font-weight:800;display:flex;align-items:center;gap:.5em;flex-wrap:wrap}
+.subi-t .tg{background:#f5c518;color:#111;border-radius:.3em;padding:.1em .45em;font-weight:900}
+.subi-t .tg.pit{background:#ff5a5f;color:#fff}
+.subi-n{font-size:1.25em;font-weight:900;line-height:1.35}
+.subi-n small{font-size:.7em;color:#8b949e;font-weight:700}
+.subi-b{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:var(--gap)}
+.subi-b button{min-height:calc(var(--tap) * 1.2);font-weight:900}
+.subi-b .go{font-size:1.15em;background:#1f6feb;border-color:#58a6ff;color:#fff}
+.subi-b .x{font-size:.85em;color:#8b949e}
 
 /* イニング */
 .inn{padding:.25em .4em;display:flex;align-items:center;gap:max(var(--gap),.35em)}
@@ -315,6 +336,7 @@ button:active{background:#30363d}
 <div class="bar">
   <span class="dot" id="dot"></span><span class="msg" id="wsmsg">接続中…</span>
   <span class="sp"></span>
+  <button id="b-subs" hidden>🔁 交代 <b id="b-subs-n">1</b></button>
   <button id="b-maxinn">7回制</button>
   <button id="b-share">⚙ 設定</button>
   <button id="b-full">本体</button>
@@ -548,6 +570,13 @@ button:active{background:#30363d}
   </div>
 </div>
 
+<div class="subs" id="subs" hidden role="dialog" aria-modal="true" aria-labelledby="subs-t">
+  <div class="subs-box">
+    <div class="subs-hd"><b id="subs-t">選手交代</b><button id="subs-close">✕ 閉じる</button></div>
+    <div class="note">カメラが選手をアップにしたところで「▶ 出す」を押してください。押したものは消えます。押さなくても、攻守が替わると消えます。</div>
+    <div id="subs-list" style="display:flex;flex-direction:column;gap:var(--sep)"></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="/qrcode.js"></script>
@@ -889,6 +918,7 @@ function popDot(dot){
   }catch(e){}
 }
 function paint(){
+  if(SUBST) subsPaint();      // 攻守が替わったら、出さなかった交代のボタンを消す
   g('inn-num').textContent = S.inn;
   // 最終回・延長の目印
   var fin = g('inn-fin');
@@ -1086,6 +1116,7 @@ function connect(){
       // 別の端末で操作した、より新しい試合の状態が届いたら、こちらもそれに合わせる
       // （閉じていたあいだに進んだスコアを、開き直したときに古い状態で戻さないため）
       // 登録してある選手が届いた（この試合のチームの分）
+      if(d && d._teamchg && d.id && Array.isArray(d.items)){ TCHG[d.id] = d.items; subsPaint(); }
       if(d && d._teamapp && d.id && Array.isArray(d.players)){
         ROSTER[d.id] = d.players;
         if(d.id === S.aid || d.id === S.hid){ if(syncDisp()){ commit(); paintShare(); } else broadcast(); }
@@ -1667,6 +1698,119 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-bo]'), function(b)
     });
   });
 });
+
+// ── 選手交代のテロップ（チーム用アプリで交代すると、ここに「出す」ボタンが出る）──
+// 出すタイミング（カメラが選手をアップにしたとき）は配信する人が決める。
+// 押したら出し終わりとして消す。押さなくても、攻守が替わったら消す
+var TCHG = {};                      // チームの印 → 交代の記録
+var SUBST = null;
+SUBST = {seen:{}, done:{}};     // seen：はじめて届いたときの「回・表裏」／done：出し終わった
+try{ var _sv = JSON.parse(localStorage.getItem('athlee-simple-subs') || 'null'); if(_sv && _sv.seen) SUBST = _sv; }catch(e){}
+function subsSave(){
+  var ks = Object.keys(SUBST.seen);
+  if(ks.length > 300) ks.slice(0, ks.length - 300).forEach(function(k){ delete SUBST.seen[k]; delete SUBST.done[k]; });
+  try{ localStorage.setItem('athlee-simple-subs', JSON.stringify(SUBST)); }catch(e){}
+}
+function halfKey(){ return S.inn + '-' + (S.top ? 't' : 'b'); }
+var POS_LS = {'1':'ピッチャー','2':'キャッチャー','3':'ファースト','4':'セカンド','5':'サード','6':'ショート','7':'レフト','8':'センター','9':'ライト','DH':'指名打者'};
+// いま出せる交代（この試合の両チームの分）。守備位置の変更は、同じときのものを1つにまとめる
+function subsList(){
+  var out = [], hk = halfKey(), dirty = false;
+  ['away', 'home'].forEach(function(k){
+    var id = k === 'away' ? S.aid : S.hid;
+    var items = id && TCHG[id];
+    if(!items) return;
+    var posG = {};
+    items.forEach(function(r){
+      if(!r || !r.id) return;
+      if(!SUBST.seen[r.id]){ SUBST.seen[r.id] = hk; dirty = true; }
+      if(SUBST.seen[r.id] !== hk || SUBST.done[r.id]) return;
+      if(r.k === 'pos'){
+        var gk = id + '|' + r.t;
+        if(!posG[gk]){ posG[gk] = {side:k, tid:id, kind:'守備位置の変更', ids:[], list:[]}; out.push(posG[gk]); }
+        posG[gk].ids.push(r.id); posG[gk].list.push(r);
+      } else out.push({side:k, tid:id, kind:r.kind, ids:[r.id], r:r});
+    });
+  });
+  if(dirty) subsSave();
+  return out;
+}
+function rosterBy(tid, pid){
+  var list = ROSTER[tid] || [], hit = null;
+  list.forEach(function(o){ if(o.id === pid) hit = o; });
+  return hit;
+}
+// 配信に出す名前（いまの「苗字だけ／フルネーム」で。同じ苗字の選手がいれば1文字足す）
+function subNm(tid, x){
+  if(!x) return '';
+  var p = rosterBy(tid, x.id);
+  if(p) return airNm(p, ROSTER[tid] || []);
+  var nm = splitNm(x.name);
+  return S.nameMode === 'full' || nm.length < 2 ? String(x.name || '').trim() : nm[0];
+}
+function subsPaint(){
+  var L = subsList();
+  g('b-subs').hidden = !L.length;
+  g('b-subs-n').textContent = L.length;
+  if(g('subs').hidden) return;
+  if(!L.length){ g('subs').hidden = true; return; }
+  g('subs-list').innerHTML = L.map(function(e, i){
+    var tn = e.side === 'away' ? S.aab : S.hnm, h;
+    var tg = '<span class="tg' + (e.kind === 'ピッチャー交代' ? ' pit' : '') + '">' + esc(e.kind) + '</span>';
+    if(e.r){
+      var r = e.r;
+      h = '<div class="subi-t">' + tg + esc(tn) + '　' + r.n + '番' + (r.pos ? ' ' + POS_LS[r.pos] : '') + '</div>' +
+        '<div class="subi-n">' + esc(r.inn ? r.inn.name : '') + (r.inn && r.inn.num ? ' <small>#' + esc(r.inn.num) + '</small>' : '') +
+        (r.out ? ' <small>← ' + esc(r.out.name) + '</small>' : '') + '</div>';
+    } else {
+      h = '<div class="subi-t">' + tg + esc(tn) + '</div><div class="subi-n">' + e.list.map(function(r){
+        return esc(r.who ? r.who.name : '') + ' <small>' + (r.from ? POS_LS[r.from] : '') + ' →</small> ' + (r.to ? POS_LS[r.to] : '守備なし');
+      }).join('<br>') + '</div>';
+    }
+    return '<div class="subi">' + h + '<div class="subi-b"><button class="go" data-subgo="' + i + '">▶ 出す</button>' +
+      '<button class="x" data-subx="' + i + '">出さない</button></div></div>';
+  }).join('');
+}
+function subsDone(e){ e.ids.forEach(function(id){ SUBST.done[id] = 1; }); subsSave(); subsPaint(); }
+function subsGo(e){
+  if(!ws || ws.readyState !== 1){ toast('オーバーレイにつながっていません'); return; }
+  var tn = e.side === 'away' ? S.aab : S.hnm, disp = teamDisp(e.tid);
+  if(disp === 'none'){ toast('このチームは名前を配信に出さない設定です'); return; }
+  if(e.r){
+    var r = e.r, p;
+    if(disp === 'order') p = {order:r.n, ordOnly:true, tag:r.kind};
+    else {
+      var rp = rosterBy(e.tid, r.inn && r.inn.id), y = splitNm((rp || r.inn || {}).yomi);
+      p = {num:(r.inn && r.inn.num) || '', name:subNm(e.tid, r.inn), pos:r.pos || '', order:r.n,
+           yomi:S.nameMode === 'full' ? String((rp || r.inn || {}).yomi || '').trim() : (y.length >= 2 ? y[0] : ''),
+           gr:(rp && rp.gr) || (r.inn && r.inn.gr) || '', tag:r.kind, out:r.out ? subNm(e.tid, r.out) : ''};
+    }
+    try{ ws.send(JSON.stringify({_lt:true, sub:true, team:e.side, on:true, sec:8, tn:tn, p:p})); }catch(err){ return; }
+  } else {
+    // 守備位置の変更：球場の絵で、守っている選手をまとめて出す
+    if(disp !== 'name'){ toast('このチームは名前を出さない設定なので、守備位置は出せません'); return; }
+    var list = ROSTER[e.tid] || [], out = [];
+    for(var n = 1; n <= 9; n++){
+      var best = null;
+      list.forEach(function(o){ if(String(o.pos) === String(n) && (!best || (o.order && !best.order))) best = o; });
+      if(best) out.push({pos:String(n), num:best.num || '', name:airNm(best, list)});
+    }
+    if(!out.length){ toast('守備位置がまだ届いていません'); return; }
+    try{ ws.send(JSON.stringify({_defense:true, team:e.side, on:true, sec:15, tn:tn, list:out})); }catch(err){ return; }
+  }
+  subsDone(e);
+  toast('出しました');
+}
+g('b-subs').addEventListener('click', function(){ g('subs').hidden = false; subsPaint(); });
+g('subs-close').addEventListener('click', function(){ g('subs').hidden = true; });
+g('subs').addEventListener('click', function(ev){
+  if(ev.target === g('subs')){ g('subs').hidden = true; return; }
+  var b = ev.target.closest ? ev.target.closest('button') : null; if(!b) return;
+  var L = subsList(), a;
+  if((a = b.getAttribute('data-subgo')) !== null && L[a]) subsGo(L[a]);
+  if((a = b.getAttribute('data-subx')) !== null && L[a]) subsDone(L[a]);
+});
+subsPaint();
 // いま出ている選手名を、こちらから消す（チームの人が消し忘れたとき）
 tap(g('lt-hide'), function(){
   if(!ws || ws.readyState !== 1){ toast('オーバーレイにつながっていません'); return; }
@@ -1909,7 +2053,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13d';
+var APP_VER = '2026-12-16a';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
