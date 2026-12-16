@@ -450,7 +450,7 @@ body.chgcm .chg-ath img{animation:chgLogo .7s .25s cubic-bezier(.2,1.3,.4,1) bot
   clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 .chg-o small{font-size:15px;margin-top:8px}
 .chg-n{font-size:38px;font-weight:900;color:#fff;letter-spacing:2px;line-height:1.15}
-.chg-p{font-size:22px;font-weight:900;color:#f5c518}
+.chg-p{font-size:22px;font-weight:900;color:var(--lt-acc,#f5c518)}
 .chg-g{font-size:22px;font-weight:900;color:rgba(255,255,255,.85)}
 .chg-p:empty,.chg-g:empty{display:none}
 @keyframes chgCp{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
@@ -494,7 +494,9 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 
 /* 名前テロップ（案B-2）：左はしに斜めに切ったチームの色の札で打順 → 名前を大きく → 下の1行にロゴ・チーム名・守備位置・学年 → 右はしに背番号 */
 .lt-ord{flex:none;align-self:stretch;width:104px;display:flex;align-items:center;justify-content:center;gap:1px;
-  padding-right:18px;box-sizing:border-box;background:var(--lt-col,#c8102e);color:#fff;
+  padding-right:18px;box-sizing:border-box;color:#fff;
+  /* メインの色に、斜めのはしだけサブの色の帯 */
+  background:linear-gradient(101deg,var(--lt-col,#c8102e) 0 80%,var(--lt-sub,var(--lt-col,#c8102e)) 80% 100%);
   clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)}
 .ov-lt.noord .lt-ord{width:34px;padding:0}
 .ov-lt.noord .lt-ord *{display:none}
@@ -527,10 +529,10 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .lt-slg{width:30px;height:30px;object-fit:contain;flex:none;margin-right:-2px}
 .ov-lt.nologo .lt-slg{display:none}
 .lt-team{color:#fff;font-weight:900;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.lt-role{color:#f5c518;font-weight:900}
+.lt-role{color:var(--lt-acc,#f5c518);font-weight:900}
 .lt-gr{color:rgba(255,255,255,.85);font-weight:900}
 /* 項目のあいだの点（両どなりに文字があるときだけ）*/
-.lt-sub .dot{flex:none;width:5px;height:5px;border-radius:50%;background:var(--lt-col,#c8102e);box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.lt-sub .dot{flex:none;width:5px;height:5px;border-radius:50%;background:var(--lt-acc,var(--lt-col,#c8102e));box-shadow:0 0 0 1px rgba(255,255,255,.35)}
 .lt-numw{flex:none;display:flex;flex-direction:column;align-items:center;padding-left:20px;border-left:2px solid rgba(255,255,255,.18)}
 .lt-numw:has(.lt-num:empty){display:none}
 .lt-numw small{font-size:14px;font-weight:800;letter-spacing:3px;color:rgba(255,255,255,.55);margin-bottom:2px}
@@ -605,16 +607,17 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .ov-lu{position:fixed;left:50%;top:50%;z-index:46;width:760px;
   transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:opacity .35s,transform .45s;
   background:rgba(8,12,24,.9);border:1px solid rgba(255,255,255,.15);border-top:8px solid var(--lt-col,#c8102e);
+  box-shadow:inset 0 4px 0 var(--lt-sub,transparent);
   border-radius:10px;padding:18px 26px 20px}
 .ov-lu.on{opacity:1;transform:translate(-50%,-50%)}
 .lu-hd{display:flex;align-items:center;gap:18px;margin-bottom:10px}
 .lu-hd img{height:72px;width:auto;max-width:120px;object-fit:contain}
 .ov-lu.nologo .lu-hd img{display:none}
 .lu-tn{font-size:38px;font-weight:900;color:#fff;line-height:1.15}
-.lu-cap{font-size:18px;font-weight:700;color:#f5c518;letter-spacing:3px}
+.lu-cap{font-size:18px;font-weight:700;color:var(--lt-acc,#f5c518);letter-spacing:3px}
 .lu-row{display:flex;align-items:center;gap:18px;padding:5px 4px;border-top:1px solid rgba(255,255,255,.1);
   font-size:34px;font-weight:800;color:#fff;line-height:1.25}
-.lu-o{width:40px;text-align:right;color:#f5c518;font-variant-numeric:tabular-nums}
+.lu-o{width:40px;text-align:right;color:var(--lt-acc,#f5c518);font-variant-numeric:tabular-nums}
 .lu-p{width:64px;text-align:center;font-size:26px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.1);border-radius:6px}
 .lu-n{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:2px}
 .lu-no{font-size:28px;color:rgba(255,255,255,.8)}
@@ -624,6 +627,7 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .ov-df{position:fixed;left:50%;top:50%;z-index:46;width:820px;
   transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:opacity .35s,transform .45s;
   background:rgba(8,12,24,.3);border:1px solid rgba(255,255,255,.15);border-top:8px solid var(--lt-col,#c8102e);
+  box-shadow:inset 0 4px 0 var(--lt-sub,transparent);
   border-radius:10px;padding:16px 24px 18px}
 /* 守備位置：球場の絵とまわりの枠は薄くして、後ろの選手が見えるようにする（名前の札はしっかり見せる）*/
 .df-hd{background:rgba(8,12,24,.8);border-radius:8px;padding:6px 14px;width:fit-content}
@@ -632,11 +636,11 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .df-hd img{height:60px;width:auto;max-width:110px;object-fit:contain}
 .ov-df.nologo .df-hd img{display:none}
 .df-tn{font-size:34px;font-weight:900;color:#fff;line-height:1.15}
-.df-cap{font-size:17px;font-weight:700;color:#f5c518;letter-spacing:3px}
+.df-cap{font-size:17px;font-weight:700;color:var(--lt-acc,#f5c518);letter-spacing:3px}
 .df-field{position:relative;width:772px;height:540px}
 .df-field svg{position:absolute;left:0;top:0;width:772px;height:520px;opacity:.3}
 .df-p{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;
-  background:rgba(8,12,24,.88);border:2px solid var(--lt-col,#c8102e);border-radius:24px;padding:3px 14px 3px 4px}
+  background:rgba(8,12,24,.88);border:2px solid var(--lt-sub,var(--lt-col,#c8102e));border-radius:24px;padding:3px 14px 3px 4px}
 .df-p .ps{flex:none;width:34px;height:34px;border-radius:50%;background:var(--lt-col,#c8102e);color:#fff;
   font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .df-p .nm{font-size:28px;font-weight:900;color:#fff;letter-spacing:1px}
@@ -1172,7 +1176,8 @@ function applyState(s){
   })();
   _chgCheck(_ltState, s);
   // チームの色・英語／日本語が変わったら、出ている選手名もすぐ出し直す
-  var _colChanged = !!(_ltState && (_ltState.awayColor!==s.awayColor || _ltState.homeColor!==s.homeColor || _ltState.btl!==s.btl));
+  var _colChanged = !!(_ltState && (_ltState.awayColor!==s.awayColor || _ltState.homeColor!==s.homeColor || _ltState.btl!==s.btl ||
+    JSON.stringify(_ltState.awayPal||null)!==JSON.stringify(s.awayPal||null) || JSON.stringify(_ltState.homePal||null)!==JSON.stringify(s.homePal||null)));
   _ltState=s;
   // チームの色が変わったら、出ている選手名にもすぐ反映する
   if(_colChanged){ var _lt=g('ov-lt'); if(_ltLast && !_ltLast.local && _lt && _lt.classList.contains('in')) _ltFill(_lt, _ltLast); }   // 選手の名前・スタメンを出すときのチーム名・色に使う
@@ -1743,9 +1748,34 @@ function _langPaint(){
 function _teamLook(team, tn){
   var s=_ltState||{};
   var name = team==='home' ? (s.hnm||tn||'後攻') : (s.aab||tn||'先攻');
-  var col  = team==='home' ? (s.homeColor||'#1a56a0') : (s.awayColor||'#c8102e');
+  var col0 = team==='home' ? s.homeColor : s.awayColor;
+  var col  = col0 || (team==='home' ? '#1a56a0' : '#c8102e');
   var logo = team==='home' ? _teamLogos.home : _teamLogos.away;
-  return {name:name, col:col, logo:logo||''};
+  // AIで作った3色（メイン・サブ・アクセント）。チームの色がその3色のどれかのとき（または色を決めていないとき）だけ使う。
+  // 3色と関係ない色をえらんでいるときは、ちぐはぐにならないように使わない
+  var pal = team==='home' ? s.homePal : s.awayPal, sub='', acc='';
+  if(Array.isArray(pal) && pal.length>=2){
+    var P=pal.map(function(h){ return String(h).toLowerCase(); });
+    if(!col0){ col=P[0]; col0=col; }
+    var i=P.indexOf(String(col0).toLowerCase());
+    if(i>=0){ var rest=P.filter(function(h, j){ return j!==i; }); sub=rest[0]||''; acc=_readable(rest[1]||rest[0]||''); }
+  }
+  return {name:name, col:col, logo:logo||'', sub:sub, acc:acc};
+}
+// 暗い背景の上で読める明るさにする（暗すぎる色は白をまぜて明るくする）
+function _readable(hex){
+  if(!/^#[0-9a-f]{6}$/i.test(hex||'')) return '';
+  var c=[1,3,5].map(function(i){ return parseInt(hex.substr(i,2),16); });
+  var lum=function(a){ var v=a.map(function(x){ x/=255; return x<=.03928 ? x/12.92 : Math.pow((x+.055)/1.055,2.4); }); return .2126*v[0]+.7152*v[1]+.0722*v[2]; };
+  var bg=lum([12,16,30]);
+  for(var k=0; k<10 && (lum(c)+.05)/(bg+.05)<4.5; k++) c=c.map(function(x){ return Math.round(x+(255-x)*.18); });
+  return '#'+c.map(function(x){ return ('0'+x.toString(16)).slice(-2); }).join('');
+}
+// チームの色を、表示のかたまりに入れる（--lt-col：メイン／--lt-sub：サブの細い帯／--lt-acc：守備位置などの文字の色）
+function _setPal(el, t){
+  el.style.setProperty('--lt-col', t.col);
+  if(t.sub) el.style.setProperty('--lt-sub', t.sub); else el.style.removeProperty('--lt-sub');
+  if(t.acc) el.style.setProperty('--lt-acc', t.acc); else el.style.removeProperty('--lt-acc');
 }
 // 出す・消す。表示中に別の選手が来たら、いったん引っ込めてから出し直す
 var _ltSeq=0, _ltLast=null;   // _ltLast：いま出している選手名（チームの色・ロゴが変わったら出し直すため）
@@ -1882,7 +1912,7 @@ function _chgStart(s, prev){
   if(on){
     _chgAt(t, function(){
       var nx=g('ov-nx');
-      nx.style.setProperty('--lt-col', _teamLook(side, tn).col);
+      _setPal(nx, _teamLook(side, tn));
       set('nx-t', 'NEXT UP');   // 日本語のときも NEXT UP
       set('nx-s', tn);
       var box=g('nx-rows'); box.innerHTML='';
@@ -2050,7 +2080,7 @@ function _ltArm(el, d){
 function _ltFill(el, d){
   {
     var t = d.local ? {name:d.tn||'', col:'#c8102e', logo:d.logo||''} : _teamLook(d.team, d.tn), p=d.p;
-    el.style.setProperty('--lt-col', t.col);
+    _setPal(el, t);
     set('lt-team', t.name);
     var _en=_lang()==='en';
     // 打順は左の大きな札に出す（上の段は守備位置だけ）
@@ -2110,7 +2140,7 @@ function applyDefense(d){
   if(_ltState && _ltState.ltOn===false) return;
   var lu=g('ov-lu'); if(lu) lu.classList.remove('on');   // スタメン表とは同時に出さない
   var t=_teamLook(d.team, d.tn);
-  el.style.setProperty('--lt-col', t.col);
+  _setPal(el, t);
   set('df-tn', t.name);
   var img=g('df-logo');
   if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }
@@ -2138,7 +2168,7 @@ function applyLineup(d){
   if(!d.on || !Array.isArray(d.list)){ el.classList.remove('on'); return; }
   var df=g('ov-df'); if(df) df.classList.remove('on');   // 守備位置とは同時に出さない
   var t=_teamLook(d.team, d.tn);
-  el.style.setProperty('--lt-col', t.col);
+  _setPal(el, t);
   set('lu-tn', t.name);
   var img=g('lu-logo');
   if(t.logo){ img.src=t.logo; el.classList.remove('nologo'); } else { img.removeAttribute('src'); el.classList.add('nologo'); }

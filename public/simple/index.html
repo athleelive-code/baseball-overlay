@@ -1045,7 +1045,7 @@ function broadcast(){
       r:{1:S.r[1], 2:S.r[2], 3:S.r[3]},
       aab:S.aab, hnm:S.hnm, aid:S.aid || '', hid:S.hid || '', nameMode:S.nameMode === 'full' ? 'full' : 'sei',
       // チームの色（チーム用アプリで決めたもの。決めていなければ配信画面のいつもの色）
-      awayColor:teamCol(S.aid), homeColor:teamCol(S.hid),
+      awayColor:teamCol(S.aid), homeColor:teamCol(S.hid), awayPal:teamPal(S.aid), homePal:teamPal(S.hid),
       ltPos:S.ltPos || 'br', ltSize:Number(S.ltSize) || 1, ltLift:Number(S.ltLift) || 0,
       ltOn:S.ltOn !== false, ltAtk:S.ltAtk !== false,
       bo:S.bo || {away:1, home:1}, oo:S.oo || {away:false, home:false}, obt:S.obt || null, btl:S.btl === 'ja' ? 'ja' : 'en',
@@ -1444,6 +1444,11 @@ function syncDisp(){
   return ch;
 }
 // チーム用アプリで決めたチームの色（#から始まる色だけ受け付ける）
+// AIで作った3色（チーム用アプリで作ったもの）。配信画面のデザインに使う
+function teamPal(id){
+  var t = id && regById(id);
+  return t && Array.isArray(t.pal) && t.pal.length ? t.pal.filter(function(h){ return /^#[0-9a-fA-F]{6}$/.test(h); }).slice(0, 3) : undefined;
+}
 function teamCol(id){ var t = id && regById(id); return t && /^#[0-9a-fA-F]{6}$/.test(t.col || '') ? t.col : undefined; }
 function regSend(){
   if(!ws || ws.readyState !== 1) return;
