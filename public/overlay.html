@@ -439,14 +439,16 @@ body.chgcm .chg-ath img{animation:chgLogo .7s .25s cubic-bezier(.2,1.3,.4,1) bot
 .ov-nx.on{visibility:visible;opacity:1;transform:none;transition:opacity .3s,transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .ov-ltw.pos-bc .ov-nx.on{transform:translateX(-50%)}
 .nx-hd{display:flex;align-items:center;gap:16px;height:46px;padding:0 24px 0 0;white-space:nowrap}
-.nx-t{height:100%;display:flex;align-items:center;padding:0 34px 0 20px;background:var(--lt-col,#c8102e);color:#fff;
+.nx-t{height:100%;display:flex;align-items:center;padding:0 34px 0 20px;background:var(--lt-col,#c8102e);color:var(--lt-ink,#fff);
   font-size:24px;font-weight:900;letter-spacing:2px;clip-path:polygon(0 0,100% 0,calc(100% - 20px) 100%,0 100%)}
 .nx-s{font-size:22px;font-weight:900;color:rgba(255,255,255,.85)}
 .nx-rows{padding:6px 24px 12px 20px;display:flex;flex-direction:column;gap:4px}
 .chg-row{display:flex;align-items:center;gap:16px;white-space:nowrap;opacity:0}
+/* 選手と選手のあいだに、サブの色の細い区切り線（3色がないときは出さない）*/
+.chg-row+.chg-row{border-top:2px solid var(--lt-sub,transparent);padding-top:4px}
 .chg-row.in{animation:chgRow .45s cubic-bezier(.2,1.2,.4,1) both}
 .chg-o{flex:none;display:flex;align-items:baseline;justify-content:center;width:72px;height:44px;padding-right:12px;box-sizing:border-box;
-  align-items:center;background:var(--lt-col,#c8102e);color:#fff;font-size:28px;font-weight:900;
+  align-items:center;background:var(--lt-col,#c8102e);color:var(--lt-ink,#fff);font-size:28px;font-weight:900;
   clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 .chg-o small{font-size:15px;margin-top:8px}
 .chg-n{font-size:38px;font-weight:900;color:#fff;letter-spacing:2px;line-height:1.15}
@@ -494,7 +496,7 @@ body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 
 /* 名前テロップ（案B-2）：左はしに斜めに切ったチームの色の札で打順 → 名前を大きく → 下の1行にロゴ・チーム名・守備位置・学年 → 右はしに背番号 */
 .lt-ord{flex:none;align-self:stretch;width:104px;display:flex;align-items:center;justify-content:center;gap:1px;
-  padding-right:18px;box-sizing:border-box;color:#fff;
+  padding-right:18px;box-sizing:border-box;color:var(--lt-ink,#fff);
   /* メインの色に、斜めのはしだけサブの色の帯 */
   background:linear-gradient(101deg,var(--lt-col,#c8102e) 0 80%,var(--lt-sub,var(--lt-col,#c8102e)) 80% 100%);
   clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)}
@@ -618,7 +620,8 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .lu-row{display:flex;align-items:center;gap:18px;padding:5px 4px;border-top:1px solid rgba(255,255,255,.1);
   font-size:34px;font-weight:800;color:#fff;line-height:1.25}
 .lu-o{width:40px;text-align:right;color:var(--lt-acc,#f5c518);font-variant-numeric:tabular-nums}
-.lu-p{width:64px;text-align:center;font-size:26px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.1);border-radius:6px}
+.lu-p{width:64px;text-align:center;font-size:26px;color:var(--lt-acc,rgba(255,255,255,.85));background:rgba(255,255,255,.1);border-radius:6px;
+  box-shadow:inset 3px 0 0 var(--lt-acc,transparent)}
 .lu-n{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:2px}
 .lu-no{font-size:28px;color:rgba(255,255,255,.8)}
 /* ── 守備位置（チーム用アプリから。画面のまん中）──
@@ -641,7 +644,7 @@ body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.l
 .df-field svg{position:absolute;left:0;top:0;width:772px;height:520px;opacity:.3}
 .df-p{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;
   background:rgba(8,12,24,.88);border:2px solid var(--lt-sub,var(--lt-col,#c8102e));border-radius:24px;padding:3px 14px 3px 4px}
-.df-p .ps{flex:none;width:34px;height:34px;border-radius:50%;background:var(--lt-col,#c8102e);color:#fff;
+.df-p .ps{flex:none;width:34px;height:34px;border-radius:50%;background:var(--lt-col,#c8102e);color:var(--lt-ink,#fff);
   font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .df-p .nm{font-size:28px;font-weight:900;color:#fff;letter-spacing:1px}
 .df-p .no{font-size:20px;font-weight:800;color:rgba(255,255,255,.7)}
@@ -1753,14 +1756,67 @@ function _teamLook(team, tn){
   var logo = team==='home' ? _teamLogos.home : _teamLogos.away;
   // AIで作った3色（メイン・サブ・アクセント）。チームの色がその3色のどれかのとき（または色を決めていないとき）だけ使う。
   // 3色と関係ない色をえらんでいるときは、ちぐはぐにならないように使わない
-  var pal = team==='home' ? s.homePal : s.awayPal, sub='', acc='';
+  var pal = team==='home' ? s.homePal : s.awayPal, sub='', acc='', ink='';
   if(Array.isArray(pal) && pal.length>=2){
     var P=pal.map(function(h){ return String(h).toLowerCase(); });
     if(!col0){ col=P[0]; col0=col; }
     var i=P.indexOf(String(col0).toLowerCase());
-    if(i>=0){ var rest=P.filter(function(h, j){ return j!==i; }); sub=rest[0]||''; acc=_readable(rest[1]||rest[0]||''); }
+    if(i>=0){
+      var rest=P.filter(function(h, j){ return j!==i; });
+      var f=_palFix(P[i], rest[0]||'', rest[1]||rest[0]||'');
+      col=f.main; sub=f.sub; acc=f.acc; ink=f.ink;
+    }
   }
-  return {name:name, col:col, logo:logo||'', sub:sub, acc:acc};
+  return {name:name, col:col, logo:logo||'', sub:sub, acc:acc, ink:ink};
+}
+// ── 3色を、配信画面で使いやすい色に整える（3色を使うときだけ。使わないときは今までどおり）──
+// main：上に白い太字をのせるので、白い字が読める濃さにする（明るすぎれば少し濃く）
+// sub ：濃紺の背景の上の細い線なので、埋もれない明るさにする（暗すぎれば少し明るく）
+// acc ：濃紺の背景の上の文字なので、読める明るさにする。交代の札の黄・赤と見分けがつくようにする
+// 3色が似すぎていたら、サブ・アクセントを明るくして差をつける
+function _rgb(h){ return [1,3,5].map(function(i){ return parseInt(h.substr(i,2),16); }); }
+function _hex(c){ return '#'+c.map(function(x){ x=Math.max(0,Math.min(255,Math.round(x))); return ('0'+x.toString(16)).slice(-2); }).join(''); }
+function _lum(c){ var v=c.map(function(x){ x/=255; return x<=.03928 ? x/12.92 : Math.pow((x+.055)/1.055,2.4); }); return .2126*v[0]+.7152*v[1]+.0722*v[2]; }
+function _cr(a, b){ var x=_lum(a), y=_lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
+function _mix(c, to, k){ return c.map(function(x, i){ return x+(to[i]-x)*k; }); }
+function _dist(a, b){ return Math.sqrt(Math.pow(a[0]-b[0],2)*.3+Math.pow(a[1]-b[1],2)*.59+Math.pow(a[2]-b[2],2)*.11); }
+var _BG=[12,16,30], _WH=[255,255,255], _BK=[0,0,0];
+function _hsl(c){
+  var r=c[0]/255,g=c[1]/255,b=c[2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),h=0,s=0,l=(mx+mn)/2,d=mx-mn;
+  if(d){ s=l>.5 ? d/(2-mx-mn) : d/(mx+mn);
+    h=mx===r ? (g-b)/d+(g<b?6:0) : mx===g ? (b-r)/d+2 : (r-g)/d+4; h/=6; }
+  return [h,s,l];
+}
+function _fromHsl(h,s,l){
+  var f=function(p,q,t){ if(t<0)t+=1; if(t>1)t-=1; return t<1/6 ? p+(q-p)*6*t : t<1/2 ? q : t<2/3 ? p+(q-p)*(2/3-t)*6 : p; };
+  if(!s) return [l*255,l*255,l*255];
+  var q=l<.5 ? l*(1+s) : l+s-l*s, p=2*l-q;
+  return [f(p,q,h+1/3)*255, f(p,q,h)*255, f(p,q,h-1/3)*255];
+}
+// 色味（色相・あざやかさ）をできるだけ保ったまま、明るさだけ上げる
+function _lighten(c, need){
+  var h=_hsl(c), x=c;
+  for(var k=0; k<20 && !need(x); k++){ h[2]=Math.min(.97,h[2]+.04); if(h[1]>.15) h[1]=Math.min(1,Math.max(h[1],.45)); x=_fromHsl(h[0],h[1],h[2]); }
+  return x;
+}
+function _palFix(main, sub, acc){
+  var ok=function(h){ return /^#[0-9a-f]{6}$/i.test(h||''); };
+  if(!ok(main)) return {main:main, sub:'', acc:'', ink:''};
+  var m=_rgb(main);
+  // 白い字が読めないほど明るいメイン（黄・水色など）は、色はそのままで札の字を黒にする
+  var ink = _cr(m,_WH) < 3 ? '#111111' : '';
+  var S=ok(sub) ? _rgb(sub) : null, A=ok(acc) ? _rgb(acc) : null;
+  if(S){
+    S=_lighten(S, function(x){ return _cr(x,_BG)>=3; });
+    if(_dist(S,m)<60) S=_lighten(S, function(x){ return _dist(x,m)>=60; });
+  }
+  if(A){
+    A=_lighten(A, function(x){ return _cr(x,_BG)>=4.5; });
+    if(_dist(A,m)<60 || (S && _dist(A,S)<45)) A=_lighten(A, function(x){ return _dist(x,m)>=60 && (!S || _dist(x,S)>=45); });
+    // 交代の札（黄・赤）とほとんど同じ色のときだけ、少し明るくして見分けられるようにする
+    if(_dist(A,[245,197,24])<22 || _dist(A,[255,90,95])<22) A=_mix(A,_WH,.3);
+  }
+  return {main:_hex(m), sub:S ? _hex(S) : '', acc:A ? _hex(A) : '', ink:ink};
 }
 // 暗い背景の上で読める明るさにする（暗すぎる色は白をまぜて明るくする）
 function _readable(hex){
@@ -1776,6 +1832,7 @@ function _setPal(el, t){
   el.style.setProperty('--lt-col', t.col);
   if(t.sub) el.style.setProperty('--lt-sub', t.sub); else el.style.removeProperty('--lt-sub');
   if(t.acc) el.style.setProperty('--lt-acc', t.acc); else el.style.removeProperty('--lt-acc');
+  if(t.ink) el.style.setProperty('--lt-ink', t.ink); else el.style.removeProperty('--lt-ink');
 }
 // 出す・消す。表示中に別の選手が来たら、いったん引っ込めてから出し直す
 var _ltSeq=0, _ltLast=null;   // _ltLast：いま出している選手名（チームの色・ロゴが変わったら出し直すため）
