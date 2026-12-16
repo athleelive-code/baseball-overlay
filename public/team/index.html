@@ -102,6 +102,9 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .row .show.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .big{width:100%;font-size:1.05em;font-weight:800;padding:.7em}
 .lineup{background:#16263f;border-color:#2d4a7a;color:#9ec5ff}
+/* スタメン・守備位置のボタンを、打順のすぐ上に横に並べる */
+.lurow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin:var(--gap) 0}
+.lurow .big{padding:.4em .3em;font-size:.95em;min-height:var(--tap)}
 .lineup.on{background:#f5c518;border-color:#f5c518;color:#111}
 .add{background:#1f3b26;border-color:#2ea043}
 .btns{display:flex;gap:var(--gap)}
@@ -275,13 +278,13 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
     </div>
     <div class="note looknote" id="disp-note"></div>
   </div></div>
-  <div class="hd" style="margin-top:var(--gap)">スタメン（打順）</div>
-  <div class="list" id="starters"></div>
+  <!-- スタメン表・守備位置を画面に出すボタン（打順のすぐ上に、1行で）-->
+  <div class="lurow">
+    <button class="big lineup" id="b-lineup">▶ スタメン</button>
+    <button class="big lineup" id="b-def">▶ 守備位置</button>
+  </div>
+  <div class="list" id="starters" aria-label="スタメン（打順）"></div>
   <div class="benchdrop" id="benchdrop" data-slot="0" hidden>ここに入れると控えに戻ります</div>
-  <div style="height:var(--sep)"></div>
-  <button class="big lineup" id="b-lineup">▶ スタメンを画面に出す</button>
-  <div style="height:var(--gap)"></div>
-  <button class="big lineup" id="b-def">▶ 守備位置を画面に出す</button>
 
   <div class="hd">控え</div>
   <div class="list" id="bench" data-slot="0"></div>
@@ -480,10 +483,10 @@ function paint(){
 
   var lb = g('b-lineup');
   lb.className = 'big lineup' + (LU_ON ? ' on' : '') + (SIDE ? '' : ' off');
-  lb.textContent = LU_ON ? '■ スタメンを消す' : '▶ スタメンを画面に出す';
+  lb.textContent = LU_ON ? '■ スタメンを消す' : '▶ スタメン';
   var db = g('b-def');
   db.className = 'big lineup' + (DF_ON ? ' on' : '') + (SIDE ? '' : ' off');
-  db.textContent = DF_ON ? '■ 守備位置を消す' : '▶ 守備位置を画面に出す';
+  db.textContent = DF_ON ? '■ 守備位置を消す' : '▶ 守備位置';
   g('b-sec').textContent = SEC ? '表示 ' + SEC + '秒' : '消すまで表示';
 }
 function whoBtn(p){
