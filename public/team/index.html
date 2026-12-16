@@ -216,6 +216,69 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   border:2px dashed #6e7681;border-radius:.6em;color:#8b949e;font-size:.8em;font-weight:700}
 .benchdrop.drop{border-color:#f5c518;color:#f5c518}
 #pv-tog{width:100%;margin-top:var(--gap);font-size:.75em;font-weight:700;min-height:var(--tap)}
+/* ── 打順の画面・守備の画面（打順・守備位置のボタンで開く。開いただけでは配信に出さない）── */
+.lurow .big{display:flex;align-items:center;justify-content:center;gap:.4em}
+.lurow .big small{font-size:.75em;font-weight:900;background:#f5c518;color:#111;border-radius:.3em;padding:.1em .35em}
+.mode{position:fixed;inset:0;z-index:40;background:#0d1117;display:flex;flex-direction:column;
+  max-width:34em;margin:0 auto;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.mode[hidden]{display:none}
+.mode-hd{flex:none;display:flex;align-items:center;gap:var(--gap);padding:var(--gap) .6em;border-bottom:1px solid #30363d}
+.mode-t{flex:1;min-width:0;font-size:1.15em;font-weight:900;color:#fff;text-align:center}
+.mode-hd button{flex:none;font-weight:800;padding:0 .8em}
+#m-undo[hidden]{visibility:hidden;display:block}
+.mode-tip{flex:none;font-size:.78em;color:#8b949e;text-align:center;padding:var(--gap) .6em 0;line-height:1.5}
+.mode-body{flex:1;min-height:0;overflow:auto;padding:var(--gap) .6em var(--sep);-webkit-overflow-scrolling:touch}
+.mode-ft{flex:none;padding:var(--gap) .6em calc(var(--gap) + env(safe-area-inset-bottom));border-top:1px solid #30363d;background:#0d1117}
+.mode-ft .big{min-height:calc(var(--tap) * 1.25);font-size:1.1em;font-weight:900;background:#16263f;border-color:#2d4a7a;color:#9ec5ff}
+.mode-ft .big.on{background:#f5c518;border-color:#f5c518;color:#111}
+.mode-ft .big.off{background:#21262d;border-color:#30363d;color:#6e7681}
+.msub{font-size:.85em;font-weight:900;color:#8b949e;margin:var(--sep) .2em var(--gap)}
+/* 打順の画面：上から1〜9番の名簿 */
+.mlist{display:flex;flex-direction:column;gap:var(--gap)}
+.mrow{display:flex;align-items:center;gap:.6em;min-height:calc(var(--tap) * 1.1);padding:0 .7em;width:100%;text-align:left;
+  background:#161b22;border:1px solid #30363d;border-radius:.6em;color:#e6edf3;touch-action:pan-y;font-weight:400}
+.mrow .mo{flex:none;width:1.6em;font-size:1.35em;font-weight:900;color:#f5c518;text-align:center}
+.mrow .mp{flex:none;width:2.4em;font-weight:800;color:#9ec5ff;text-align:center}
+.mrow .mn{flex:none;min-width:2.6em;color:#8b949e;font-weight:800}
+.mrow .mnm{flex:1;min-width:0;font-size:1.1em;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow.empty .mnm{color:#6e7681;font-weight:400;font-size:.95em}
+.mrow.bench{background:#0f141b;border-style:dashed}
+.mrow.bench .mo{color:#6e7681;font-size:.8em}
+.mbenchdrop{min-height:var(--tap);display:flex;align-items:center;justify-content:center;border:2px dashed #30363d;
+  border-radius:.6em;color:#6e7681;font-size:.8em;font-weight:700;padding:.3em}
+/* 守備の画面：グラウンドの絵の上に名前を置く */
+.field{position:relative;width:100%;aspect-ratio:1/1;border-radius:.8em;overflow:hidden;background:#1d4a2b}
+.field svg{position:absolute;inset:0;width:100%;height:100%}
+.fspot{position:absolute;transform:translate(-50%,-50%);width:25%;min-width:var(--tap);min-height:calc(var(--tap) * 1.15);
+  padding:.2em .15em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05em;line-height:1.15;
+  background:rgba(13,17,23,.88);border:2px solid #9ec5ff;border-radius:.6em;color:#fff;touch-action:none}
+.fspot .fp{font-size:.7em;font-weight:900;color:#9ec5ff}
+.fspot .fn{font-size:.92em;font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fspot .fu{font-size:.65em;color:#8b949e;font-weight:700}
+.fspot.empty{border-style:dashed;border-color:#6e7681;background:rgba(13,17,23,.6)}
+.fspot.empty .fn{color:#6e7681;font-weight:700;font-size:.8em}
+.fout{display:flex;flex-wrap:wrap;gap:var(--gap)}
+.fchip{min-height:var(--tap);padding:0 .8em;display:flex;align-items:center;gap:.4em;background:#161b22;border:1px dashed #6e7681;
+  border-radius:.6em;color:#e6edf3;font-weight:800;touch-action:none}
+.fchip small{color:#8b949e;font-weight:700}
+.fchip.dh{border-style:solid;border-color:#9ec5ff}
+/* つかんでいるとき */
+.mlift{opacity:.35}
+.mdrop{outline:3px solid #f5c518!important;outline-offset:2px}
+.mghost{position:fixed;z-index:45;pointer-events:none;transform:translate(-50%,-50%) scale(1.06);box-shadow:0 .4em 1.2em rgba(0,0,0,.7);
+  border:2px solid #3fdc6a!important;opacity:.95;margin:0}
+.mhold{outline:3px solid #3fdc6a;outline-offset:2px}
+/* 今回の変更（あとで場内アナウンスの文を作るときにも使う記録）*/
+.mlog{margin-top:var(--sep);border:1px solid #30363d;border-radius:.6em;padding:.6em;background:#11161d}
+.mlog-hd{display:flex;align-items:center;gap:var(--gap)}
+.mlog-hd b{flex:1;font-size:.9em}
+.mlog-hd button{font-size:.8em;font-weight:800;padding:0 .8em}
+.mlog ol{margin:.5em 0 0;padding-left:1.4em;display:flex;flex-direction:column;gap:.35em}
+.mlog li{font-size:.92em;line-height:1.45}
+.mlog li small{color:#8b949e}
+.mlog .none{font-size:.8em;color:#6e7681;margin-top:.4em}
+/* 画面を開いているときは、お知らせを下の大きいボタンに重ねない */
+.mode:not([hidden]) ~ .toast{bottom:calc(var(--tap) * 1.25 + 2.2em + env(safe-area-inset-bottom))}
 /* プレビューを出しているときは「隠す」をプレビューの右下に重ねる（打順1〜9をなるべく1画面に入れるため）*/
 .pv{position:sticky}
 .pv.on #pv-tog{position:absolute;right:.35em;bottom:calc(var(--gap) + .35em);width:auto;margin:0;padding:0 .9em;
@@ -278,10 +341,10 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
     </div>
     <div class="note looknote" id="disp-note"></div>
   </div></div>
-  <!-- スタメン表・守備位置を画面に出すボタン（打順のすぐ上に、1行で）-->
+  <!-- 打順の画面・守備の画面を開くボタン（打順のすぐ上に、1行で）。開いただけでは配信に出ない -->
   <div class="lurow">
-    <button class="big lineup" id="b-lineup">▶ スタメン</button>
-    <button class="big lineup" id="b-def">▶ 守備位置</button>
+    <button class="big lineup" id="b-lineup">打順 ›</button>
+    <button class="big lineup" id="b-def">守備位置 ›</button>
   </div>
   <div class="list" id="starters" aria-label="スタメン（打順）"></div>
   <div class="benchdrop" id="benchdrop" data-slot="0" hidden>ここに入れると控えに戻ります</div>
@@ -345,6 +408,16 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   <div class="note">登録した選手は大会中ずっと残ります。試合ごとに入れ直す必要はありません。</div>
 </div>
 
+<div class="mode" id="mode" hidden role="dialog" aria-modal="true" aria-labelledby="m-t">
+  <div class="mode-hd">
+    <button id="m-undo" hidden>↶ 1つ戻す</button>
+    <span class="mode-t" id="m-t">打順</span>
+    <button id="m-close">✕ 戻る</button>
+  </div>
+  <div class="mode-tip" id="m-tip"></div>
+  <div class="mode-body" id="m-body"></div>
+  <div class="mode-ft"><button class="big" id="m-show">▶ 配信に出す</button></div>
+</div>
 <div class="sheet" id="sheet" hidden><div class="sbox" id="sbox"></div></div>
 <div class="busy" id="busy" hidden>📷 読み取り中…<br><span style="font-size:.75em;font-weight:400">1分ほどかかることがあります</span></div>
 <div class="toast" id="toast"></div>
@@ -375,9 +448,14 @@ function load(){
   }catch(e){}
 }
 function save(){ try{ localStorage.setItem(KEY(), JSON.stringify(T)); }catch(e){} }
-function changed(){
+function changed(noLog){
   T.at = Date.now();
-  save(); send(); paint();
+  if(!noLog) chgRecord(); else chgBase();
+  save(); send();
+  // 配信に出している打順・守備位置は、直したらその場で出し直す
+  if(LU_ON) sendLineup(true);
+  if(DF_ON) sendDefense(true);
+  paint();
 }
 function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function byId(id){ for(var i = 0; i < T.players.length; i++) if(T.players[i].id === id) return T.players[i]; return null; }
@@ -481,12 +559,10 @@ function paint(){
   }).join('');
   g('bench-empty').hidden = bench.length > 0;
 
-  var lb = g('b-lineup');
-  lb.className = 'big lineup' + (LU_ON ? ' on' : '') + (SIDE ? '' : ' off');
-  lb.textContent = LU_ON ? '■ スタメンを消す' : '▶ スタメン';
-  var db = g('b-def');
-  db.className = 'big lineup' + (DF_ON ? ' on' : '') + (SIDE ? '' : ' off');
-  db.textContent = DF_ON ? '■ 守備位置を消す' : '▶ 守備位置';
+  // 押すと打順の画面・守備の画面が開く（配信中なら印を付ける）
+  g('b-lineup').innerHTML = '打順' + (LU_ON ? ' <small>配信中</small>' : '') + ' ›';
+  g('b-def').innerHTML = '守備位置' + (DF_ON ? ' <small>配信中</small>' : '') + ' ›';
+  if(typeof modePaint === 'function') modePaint();
   g('b-sec').textContent = SEC ? '表示 ' + SEC + '秒' : '消すまで表示';
 }
 function whoBtn(p){
@@ -869,6 +945,10 @@ function toggleLineup(){
     sendRaw({_lineup:true, team:SIDE, on:false});
     LU_ON = false; clearTimeout(LU_TIMER); paint(); return;
   }
+  sendLineup(false);
+}
+// 打順を配信に送る（again：出しているものを、直した内容で出し直す）
+function sendLineup(again){
   if(notPlaying()) return;
   if(INFO.ltOn === false){ toast('今は配信に選手名を出さない設定になっています'); return; }
   var list = [];
@@ -878,8 +958,9 @@ function toggleLineup(){
   }
   if(list.some(function(x){ return x.ns; })){ toast('苗字と名前の間にスペースがない選手がいます（⚠の選手）。直してから出してください'); return; }
   list.forEach(function(x){ delete x.ns; });
-  if(!list.length){ toast('先にスタメン（打順）を入れてください'); return; }
-  sendRaw({_lineup:true, team:SIDE, on:true, sec:LU_SEC, tn:teamName(), list:list});
+  if(!list.length){ toast('先に打順を入れてください'); return; }
+  if(!sendRaw({_lineup:true, team:SIDE, on:true, sec:LU_SEC, tn:teamName(), list:list})) return;
+  if(again) toast('配信の打順も直しました');
   LU_ON = true; DF_ON = false; clearTimeout(DF_TIMER);
   clearTimeout(LU_TIMER);
   LU_TIMER = setTimeout(function(){ LU_ON = false; paint(); }, LU_SEC * 1000 + 300);
@@ -894,6 +975,9 @@ function toggleDefense(){
     sendRaw({_defense:true, team:SIDE, on:false});
     DF_ON = false; clearTimeout(DF_TIMER); paint(); return;
   }
+  sendDefense(false);
+}
+function sendDefense(again){
   if(notPlaying()) return;
   if(INFO.ltOn === false){ toast('今は配信に選手名を出さない設定になっています'); return; }
   var pl = T.players.slice().sort(function(a, b){ return (a.order ? 0 : 1) - (b.order ? 0 : 1); });
@@ -907,6 +991,7 @@ function toggleDefense(){
   list.forEach(function(x){ delete x.ns; });
   if(!list.length){ toast('先に守備位置を入れてください（守備の欄を押すと選べます）'); return; }
   if(!sendRaw({_defense:true, team:SIDE, on:true, sec:LU_SEC, tn:teamName(), list:list})) return;
+  if(again) toast('配信の守備位置も直しました');
   DF_ON = true; LU_ON = false; clearTimeout(LU_TIMER);
   clearTimeout(DF_TIMER);
   DF_TIMER = setTimeout(function(){ DF_ON = false; paint(); }, LU_SEC * 1000 + 300);
@@ -1173,6 +1258,7 @@ function connect(){
     // 同じチームの別の端末で直したもの（新しいときだけ取り込む）
     if(d._teamapp && d.id === ID && Array.isArray(d.players) && (Number(d.at) || 0) > T.at){
       T = {at:Number(d.at) || 0, players:d.players};
+      chgBase(); M_UNDO = [];
       save(); paint();
     }
   };
@@ -1211,8 +1297,8 @@ g('b-add').onclick = function(){ editPlayer(''); };
 g('b-bulk').onclick = bulk;
 g('b-scan').onclick = function(){ g('scan-file').value = ''; g('scan-file').click(); };
 g('scan-file').onchange = function(){ scanFile(this.files && this.files[0]); };
-g('b-lineup').onclick = toggleLineup;
-g('b-def').onclick = toggleDefense;
+g('b-lineup').onclick = function(){ modeOpen('ord'); };
+g('b-def').onclick = function(){ modeOpen('def'); };
 g('b-clear').onclick = function(){
   if(!confirm('登録した選手を全部消します。よろしいですか？')) return;
   T.players = [];
@@ -1233,7 +1319,7 @@ function gone(){
     localStorage.removeItem(KEY());
     localStorage.removeItem('athlee-team-name-' + ID);
   }catch(e){}
-  ID = ''; T = {at:0, players:[]}; SIDE = ''; MYNAME = '';
+  ID = ''; T = {at:0, players:[]}; SIDE = ''; MYNAME = ''; CHG = []; chgBase();
   g('noid-t').textContent = 'このURLは使えなくなりました。';
   g('noid-s').textContent = '大会が終わったか、運営が一覧からチームを消したためです。この端末に残っていた選手の登録も消しました。';
   closeSheet(); paint();
@@ -1356,6 +1442,291 @@ function dragEnd(ev, cancel){
 document.addEventListener('pointerup', function(ev){ dragEnd(ev, false); });
 document.addEventListener('pointercancel', function(ev){ dragEnd(ev, true); });
 
+// ── 今回の変更（交代・守備位置の変更などの記録）──
+// 直すたびに「前」と「後」を比べて、何が変わったかを1つずつ残す。
+// あとで場内アナウンスの文を作るときも、この記録をそのまま使う（この端末に保存）
+var POS_L = {'1':'ピッチャー','2':'キャッチャー','3':'ファースト','4':'セカンド','5':'サード','6':'ショート',
+             '7':'レフト','8':'センター','9':'ライト','DH':'指名打者'};
+var CHG = [], PREV_PL = [], M_UNDO = [];
+var CHG_KEY = function(){ return 'athlee-team-chg-' + ID; };
+function chgLoad(){
+  try{ var v = JSON.parse(localStorage.getItem(CHG_KEY()) || '[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; }
+}
+function chgSave(){
+  if(CHG.length > 200) CHG = CHG.slice(-200);
+  try{ localStorage.setItem(CHG_KEY(), JSON.stringify(CHG)); }catch(e){}
+}
+function chgBase(){ PREV_PL = JSON.parse(JSON.stringify(T.players)); }
+function who(p){ return p ? {id:p.id, name:p.name || '', num:p.num || ''} : null; }
+function chgRecord(){
+  var before = PREV_PL, after = T.players;
+  if(JSON.stringify(before) === JSON.stringify(after)) return;
+  M_UNDO.push({players:before, chg:CHG.length});
+  if(M_UNDO.length > 30) M_UNDO.shift();
+  var pb = {}, B = {}, A = {};
+  before.forEach(function(p){ pb[p.id] = p; if(p.order) B[p.order] = p; });
+  after.forEach(function(p){ if(p.order) A[p.order] = p; });
+  var now = Date.now(), add = [], subIn = {};
+  for(var n = 1; n <= 9; n++){
+    var b = B[n], a = A[n];
+    if(a && (!b || a.id !== b.id)){
+      var was = pb[a.id];
+      if(!was || !was.order){
+        add.push({k:'sub', n:n, out:who(b), inn:who(a), pos:a.pos || ''});
+        subIn[a.id] = 1;
+      } else add.push({k:'ord', who:who(a), from:was.order, to:n});
+    } else if(b && !a){
+      add.push({k:'out', n:n, who:who(b)});
+    }
+  }
+  // 打順に入ったままの選手で、守る位置が変わった人
+  after.forEach(function(p){
+    var o = pb[p.id];
+    if(!p.order || !o || !o.order || subIn[p.id]) return;
+    if(String(o.pos || '') !== String(p.pos || '')) add.push({k:'pos', who:who(p), from:o.pos || '', to:p.pos || ''});
+  });
+  // 打順の並べ替え（1人動かすと何人もずれる）は、1行にまとめる
+  var ords = add.filter(function(r){ return r.k === 'ord'; });
+  if(ords.length > 1){
+    add = add.filter(function(r){ return r.k !== 'ord'; });
+    add.unshift({k:'ords', list:ords.sort(function(x, y){ return x.to - y.to; }).map(function(r){ return {who:r.who, to:r.to}; })});
+  }
+  add.forEach(function(r){ r.t = now; r.done = false; CHG.push(r); });
+  chgSave();
+  chgBase();
+}
+function chgName(x){
+  if(!x) return '';
+  return esc(x.name || '（名前なし）') + (x.num ? ' <small>#' + esc(x.num) + '</small>' : '');
+}
+// 記録を、場内アナウンスで読み上げるような言い方の1行にする
+function chgText(r){
+  if(r.k === 'sub'){
+    var ps = r.pos ? '（' + POS_L[r.pos] + '）' : '';
+    return r.out ? r.n + '番 ' + chgName(r.out) + ' に代わって ' + chgName(r.inn) + ps
+                 : r.n + '番に ' + chgName(r.inn) + ps;
+  }
+  if(r.k === 'pos') return (r.from ? POS_L[r.from] + 'の ' : '') + chgName(r.who) + ' → ' + (r.to ? POS_L[r.to] : '守備から外れる');
+  if(r.k === 'ord') return chgName(r.who) + ' ' + r.from + '番 → ' + r.to + '番';
+  if(r.k === 'ords') return '打順の並べ替え：' + r.list.map(function(x){ return x.to + '番 ' + chgName(x.who); }).join('、');
+  if(r.k === 'out') return r.n + '番 ' + chgName(r.who) + ' が控えへ（' + r.n + '番があいています）';
+  return '';
+}
+function chgPending(){ return CHG.filter(function(r){ return !r.done; }); }
+
+// ── 打順の画面・守備の画面 ──
+// 開いただけでは配信に出さない（配信は一番下の大きいボタンで）
+var MODE = '';
+function modeOpen(m){
+  MODE = m; M_UNDO = []; chgBase();
+  g('mode').hidden = false;
+  document.body.style.overflow = 'hidden';
+  g('m-body').scrollTop = 0;
+  modePaint();
+}
+function modeClose(){
+  mdCancel();
+  MODE = ''; g('mode').hidden = true; g('m-body').innerHTML = '';
+  document.body.style.overflow = '';
+  paint();
+}
+// その守備位置を守っている選手（打順に入っている選手を先に見る。配信に出すときと同じ決まり）
+function holder(k){
+  var hit = null;
+  T.players.forEach(function(p){
+    if(String(p.pos) === String(k) && (!hit || (p.order && !hit.order))) hit = p;
+  });
+  return hit;
+}
+// グラウンドの絵での、守備位置の場所（左から・上から、%）
+var FPOS = {'8':[50,10],'7':[16,26],'9':[84,26],'6':[31,47],'4':[69,47],'5':[14,69],'1':[50,69],'3':[86,69],'2':[50,90]};
+var FIELD_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+  '<path d="M50 99 L-8 41 Q50 -18 108 41 Z" fill="#2b6b3d"/>' +
+  '<path d="M50 96 L23 69 L50 42 L77 69 Z" fill="#9a6b3f"/>' +
+  '<path d="M50 89 L30 69 L50 49 L70 69 Z" fill="#2b6b3d"/>' +
+  '<circle cx="50" cy="69" r="5" fill="#9a6b3f"/>' +
+  '<path d="M50 96 L-8 38 M50 96 L108 38" stroke="rgba(255,255,255,.55)" stroke-width=".6" fill="none"/></svg>';
+function modePaint(){
+  if(!MODE || g('mode').hidden) return;
+  if(MD) return;      // 押している・つかんでいる最中は描き直さない
+  var ord = MODE === 'ord', h = '';
+  g('m-t').textContent = ord ? '打順' : '守備位置';
+  g('m-tip').textContent = ord
+    ? '長押しでつかんで上下に動かすと、打順が変わります。控えの選手を打順に重ねると交代です。'
+    : '名前を長押しでつかんで、別の守備位置に重ねると入れ替わります。控えの選手を重ねると交代です。';
+  if(ord){
+    h += '<div class="mlist">';
+    for(var n = 1; n <= 9; n++){
+      var p = atOrder(n);
+      h += p
+        ? '<button class="mrow" data-mslot="' + n + '" data-mdrag="' + p.id + '" data-mtap="' + n + '">' +
+            '<span class="mo">' + n + '</span><span class="mp">' + (p.pos ? POS_S[p.pos] : '−') + '</span>' +
+            '<span class="mn">' + esc(p.num ? '#' + p.num : '') + '</span><span class="mnm">' + esc(p.name || '（名前なし）') + '</span></button>'
+        : '<button class="mrow empty" data-mslot="' + n + '" data-mtap="' + n + '">' +
+            '<span class="mo">' + n + '</span><span class="mp"></span><span class="mnm">あいています（押して選手を選ぶ）</span></button>';
+    }
+    h += '</div><div class="msub">控え</div><div class="mlist">';
+    var bench = T.players.filter(function(p){ return !p.order; }).sort(numSort);
+    bench.forEach(function(p){
+      h += '<button class="mrow bench" data-mslot="0" data-mdrag="' + p.id + '" data-mhint="1">' +
+        '<span class="mo">控</span><span class="mp">' + (p.pos ? POS_S[p.pos] : '') + '</span>' +
+        '<span class="mn">' + esc(p.num ? '#' + p.num : '') + '</span><span class="mnm">' + esc(p.name || '（名前なし）') + '</span></button>';
+    });
+    h += '<div class="mbenchdrop" data-mslot="0">' + (bench.length ? 'ここに入れると控えに戻ります' : '控えの選手はいません（ここに入れると控えに戻ります）') + '</div></div>';
+  } else {
+    h += '<div class="field">' + FIELD_SVG;
+    ['8','7','9','6','4','5','1','3','2'].forEach(function(k){
+      var p = holder(k), xy = FPOS[k];
+      h += '<button class="fspot' + (p ? '' : ' empty') + '" style="left:' + xy[0] + '%;top:' + xy[1] + '%" data-mpos="' + k + '"' +
+        (p ? ' data-mdrag="' + p.id + '"' : '') + '>' +
+        '<span class="fp">' + POS_L[k] + '</span>' +
+        '<span class="fn">' + (p ? esc(seiName(p) || p.name || '（名前なし）') : 'あき') + '</span>' +
+        (p ? '<span class="fu">' + (p.order ? p.order + '番' : '控え') + (p.num ? ' #' + esc(p.num) : '') + '</span>' : '') + '</button>';
+    });
+    h += '</div>';
+    var shown = {};
+    ['1','2','3','4','5','6','7','8','9'].forEach(function(k){ var p = holder(k); if(p) shown[p.id] = 1; });
+    var dh = holder('DH');
+    if(dh){ shown[dh.id] = 1; }
+    var nopos = T.players.filter(function(p){ return p.order && !shown[p.id]; }).sort(function(a, b){ return a.order - b.order; });
+    var bench2 = T.players.filter(function(p){ return !p.order && !shown[p.id]; }).sort(numSort);
+    var chip = function(p, cls, k){
+      return '<button class="fchip ' + (cls || '') + '"' + (k ? ' data-mpos="' + k + '"' : ' data-mhint="1"') + ' data-mdrag="' + p.id + '">' +
+        esc(p.name || '（名前なし）') + ' <small>' + (p.order ? p.order + '番' : '') + (p.num ? ' #' + esc(p.num) : '') + '</small></button>';
+    };
+    if(dh) h += '<div class="msub">指名打者</div><div class="fout">' + chip(dh, 'dh', 'DH') + '</div>';
+    if(nopos.length) h += '<div class="msub">守備位置がまだない選手（打順に入っている）</div><div class="fout">' + nopos.map(function(p){ return chip(p); }).join('') + '</div>';
+    h += '<div class="msub">控え</div>' + (bench2.length ? '<div class="fout">' + bench2.map(function(p){ return chip(p); }).join('') + '</div>'
+                                                      : '<div class="note">控えの選手はいません</div>');
+  }
+  // 今回の変更
+  var pend = chgPending();
+  h += '<div class="mlog"><div class="mlog-hd"><b>今回の変更</b>' + (pend.length ? '<button id="m-done">✓ 済みにする</button>' : '') + '</div>' +
+    (pend.length ? '<ol>' + pend.map(function(r){ return '<li>' + chgText(r) + '</li>'; }).join('') + '</ol>'
+                 : '<div class="none">まだ変更はありません。変えると、ここにアナウンスの順番で並びます</div>') + '</div>';
+  var st = g('m-body').scrollTop;
+  g('m-body').innerHTML = h;
+  g('m-body').scrollTop = st;
+  g('m-undo').hidden = !M_UNDO.length;
+  var on = ord ? LU_ON : DF_ON, sb = g('m-show');
+  sb.className = 'big' + (on ? ' on' : '') + (SIDE ? '' : ' off');
+  sb.textContent = !SIDE ? '試合に入ると配信に出せます'
+    : on ? '■ 配信から消す' : (ord ? '▶ この打順を配信に出す' : '▶ この守備位置を配信に出す');
+}
+function modeUndo(){
+  var u = M_UNDO.pop(); if(!u) return;
+  T.players = u.players; CHG.length = Math.min(CHG.length, u.chg); chgSave();
+  changed(true);
+  toast('1つ戻しました');
+}
+// 守備の画面で、選手を守備位置 k に置いた
+function dropPos(id, k){
+  var p = byId(id), q = holder(k);
+  if(!p || q === p) return;
+  var msg = '';
+  if(p.order){
+    if(q && q.order){ var t = p.pos || ''; p.pos = k; q.pos = t; }
+    else { if(q) q.pos = ''; p.pos = k; }
+  } else {
+    if(!q || !q.order){ toast('あいている守備位置に入れるときは、先に打順の画面で打順に入れてください'); modePaint(); return; }
+    p.order = q.order; p.pos = k; q.order = 0; q.pos = '';
+    msg = '交代：' + (q.name || '') + ' → ' + (p.name || '') + '（' + p.order + '番）';
+  }
+  changed();
+  if(msg) toast(msg);
+}
+// 打順の画面で、選手を打順 slot（0は控え）に置いた
+function dropOrd(id, slot){
+  var p = byId(id); if(!p) return;
+  var cur = slot ? atOrder(slot) : null, wasBench = !p.order;
+  moveTo(id, slot);
+  if(wasBench && slot) toast(cur ? '交代：' + (cur.name || '') + ' → ' + (p.name || '') + '（' + slot + '番）' : slot + '番に入りました');
+  else if(!slot && !wasBench) toast((p.name || '') + ' を控えに戻しました');
+}
+g('m-close').onclick = modeClose;
+g('m-undo').onclick = modeUndo;
+g('m-show').onclick = function(){ if(MODE === 'ord') toggleLineup(); else toggleDefense(); };
+g('mode').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('button') : null;
+  if(!b) return;
+  if(M_DONE){ M_DONE = false; ev.stopPropagation(); return; }
+  var a;
+  if(b.id === 'm-done'){
+    CHG.forEach(function(r){ r.done = true; }); chgSave(); M_UNDO = []; modePaint(); return;
+  }
+  if((a = b.getAttribute('data-mtap')) !== null){ var n = Number(a); return atOrder(n) ? pickOrder(n, true) : pickOrder(n); }
+  if((a = b.getAttribute('data-mpos')) !== null){
+    var p = holder(a);
+    if(p && MODE === 'def') return pickPos(p.id);
+    if(!p) return toast('名前を長押しでつかんで、ここに重ねると入ります');
+  }
+  if(b.hasAttribute('data-mhint')) toast(MODE === 'ord' ? '長押しでつかんで、打順に重ねると交代です' : '長押しでつかんで、守備位置に重ねると交代です');
+});
+
+// ── 長押しでつかんで動かす（打順の画面・守備の画面）──
+var MD = null, M_DONE = false, M_HOLD = 450;
+function mdCancel(){
+  var d = MD; MD = null; if(!d) return;
+  clearTimeout(d.timer);
+  d.el.classList.remove('mhold', 'mlift');
+  if(d.ghost) d.ghost.remove();
+  if(d.tgt) d.tgt.classList.remove('mdrop');
+}
+g('mode').addEventListener('pointerdown', function(ev){
+  var el = ev.target.closest ? ev.target.closest('[data-mdrag]') : null;
+  if(!el || MD) return;
+  var d = MD = {id:el.getAttribute('data-mdrag'), el:el, x0:ev.clientX, y0:ev.clientY, held:false, pid:ev.pointerId, tgt:null, ghost:null};
+  d.timer = setTimeout(function(){
+    if(MD !== d) return;
+    d.held = true; el.classList.add('mhold');
+    try{ if(navigator.vibrate) navigator.vibrate(30); }catch(e){}
+  }, M_HOLD);
+});
+document.addEventListener('pointermove', function(ev){
+  var d = MD; if(!d || ev.pointerId !== d.pid) return;
+  var dx = ev.clientX - d.x0, dy = ev.clientY - d.y0, dist = Math.sqrt(dx * dx + dy * dy);
+  if(!d.held){ if(dist > 10) mdCancel(); return; }
+  ev.preventDefault();
+  if(!d.ghost){
+    if(dist < 6) return;
+    var gh = d.el.cloneNode(true);
+    gh.className = d.el.className.replace(/\bmhold\b/, '') + ' mghost';
+    gh.removeAttribute('data-mdrag'); gh.removeAttribute('data-mslot'); gh.removeAttribute('data-mpos');
+    gh.style.width = d.el.offsetWidth + 'px';
+    document.body.appendChild(gh);
+    d.ghost = gh;
+    d.el.classList.remove('mhold'); d.el.classList.add('mlift');
+  }
+  d.ghost.style.left = ev.clientX + 'px'; d.ghost.style.top = ev.clientY + 'px';
+  // 上・下の端に近づいたら、ゆっくり送る
+  var bd = g('m-body').getBoundingClientRect();
+  if(ev.clientY > bd.bottom - 50) g('m-body').scrollTop += 12;
+  else if(ev.clientY < bd.top + 50) g('m-body').scrollTop -= 12;
+  var hit = document.elementFromPoint(ev.clientX, ev.clientY);
+  var t = hit && hit.closest ? hit.closest(MODE === 'ord' ? '[data-mslot]' : '[data-mpos]') : null;
+  if(t && !g('mode').contains(t)) t = null;
+  if(t === d.el) t = null;
+  if(t !== d.tgt){
+    if(d.tgt) d.tgt.classList.remove('mdrop');
+    d.tgt = t;
+    if(t) t.classList.add('mdrop');
+  }
+}, {passive:false});
+// つかんだあとは、画面が動かないようにする
+document.addEventListener('touchmove', function(ev){ if(MD && MD.held) ev.preventDefault(); }, {passive:false});
+document.addEventListener('pointerup', function(ev){
+  var d = MD; if(!d || ev.pointerId !== d.pid) return;
+  var moved = !!d.ghost, tgt = d.tgt;
+  if(d.held){ M_DONE = true; setTimeout(function(){ M_DONE = false; }, 400); }
+  mdCancel();
+  if(!moved || !tgt){ modePaint(); return; }
+  if(MODE === 'ord') dropOrd(d.id, Number(tgt.getAttribute('data-mslot')) || 0);
+  else dropPos(d.id, tgt.getAttribute('data-mpos'));
+});
+document.addEventListener('pointercancel', function(ev){ if(MD && ev.pointerId === MD.pid) mdCancel(); });
+g('mode').addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+CHG = chgLoad(); chgBase();
+
 // ── 配信画面のプレビュー ──
 // 本物の配信画面の選手名の部分だけ（/overlay.html?lt=1）を縮めて映すので、動きは配信と同じ。
 // 電池と通信を使うので、隠したときは止める。隠したかどうかは端末に覚えておく
@@ -1391,7 +1762,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-13d';
+var APP_VER = '2026-12-16a';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
