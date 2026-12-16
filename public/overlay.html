@@ -438,6 +438,14 @@ body.chgcm .chg-ath img{animation:chgLogo .7s .25s cubic-bezier(.2,1.3,.4,1) bot
 .ov-ltw.pos-bc .ov-nx{right:auto;left:50%;transform:translate(-50%,12px)}
 .ov-nx.on{visibility:visible;opacity:1;transform:none;transition:opacity .3s,transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .ov-ltw.pos-bc .ov-nx.on{transform:translateX(-50%)}
+/* NEXT UP：チームのロゴを大きく、右側にすけて見せる（ロゴがないときは出さない）*/
+.ov-nx{overflow:hidden}
+.nx-blg{position:absolute;z-index:0;right:-30px;top:50%;width:240px;height:240px;object-fit:contain;
+  transform:translateY(-50%) rotate(-8deg);opacity:.2;pointer-events:none}
+.nx-blg:not([src]){display:none}
+.ov-nx.on .nx-blg{animation:nxBlg .7s ease-out .2s both}
+@keyframes nxBlg{0%{opacity:0;transform:translateY(-50%) translateX(40px) rotate(-8deg)}100%{opacity:.2;transform:translateY(-50%) rotate(-8deg)}}
+.nx-hd,.nx-rows{position:relative;z-index:1}
 .nx-hd{display:flex;align-items:center;gap:16px;height:46px;padding:0 24px 0 0;white-space:nowrap}
 .nx-t{height:100%;display:flex;align-items:center;padding:0 34px 0 20px;background:var(--lt-col,#c8102e);color:var(--lt-ink,#fff);
   font-size:24px;font-weight:900;letter-spacing:2px;clip-path:polygon(0 0,100% 0,calc(100% - 20px) 100%,0 100%)}
@@ -944,6 +952,7 @@ if(/[?&]lt=1/.test(location.search)){
 </div>
   <!-- チェンジのあとの「次の攻撃」（打者の名前と同じ場所に出す）-->
   <div class="ov-nx" id="ov-nx">
+    <img class="nx-blg" id="nx-blogo" alt="">
     <div class="nx-hd"><span class="nx-t" id="nx-t">NEXT UP</span><span class="nx-s" id="nx-s"></span></div>
     <div class="nx-rows" id="nx-rows"></div>
   </div>
@@ -1969,7 +1978,8 @@ function _chgStart(s, prev){
   if(on){
     _chgAt(t, function(){
       var nx=g('ov-nx');
-      _setPal(nx, _teamLook(side, tn));
+      var _nt=_teamLook(side, tn); _setPal(nx, _nt);
+      var _nl=g('nx-blogo'); if(_nt.logo) _nl.src=_nt.logo; else _nl.removeAttribute('src');
       set('nx-t', 'NEXT UP');   // 日本語のときも NEXT UP
       set('nx-s', tn);
       var box=g('nx-rows'); box.innerHTML='';
