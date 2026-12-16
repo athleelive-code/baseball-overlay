@@ -1400,6 +1400,10 @@ function teamDisp(id){
 // 一覧から選んだチームは、共有の設定をこの試合の「自動で出す」に写す
 function syncDisp(){
   var ch = false;
+  // チーム用アプリでチーム名が直されたら、この試合のチーム名も合わせる
+  var ra = S.aid && regById(S.aid), rh = S.hid && regById(S.hid);
+  if(ra && ra.name && ra.name !== S.aab){ S.aab = ra.name; ch = true; }
+  if(rh && rh.name && rh.name !== S.hnm){ S.hnm = rh.name; ch = true; }
   ['away','home'].forEach(function(k){
     var id = k === 'away' ? S.aid : S.hid;
     if(!id) return;

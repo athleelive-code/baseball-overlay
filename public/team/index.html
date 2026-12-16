@@ -37,8 +37,36 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .bartn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.4em;font-weight:900;color:#e6edf3}
 .bartn b{color:#f5c518;margin-left:.4em}
 .bartn small{color:#8b949e;font-size:.7em;margin-left:.4em}
-.barlogo{height:2.2em;width:auto;max-width:3.5em;object-fit:contain;flex:none}
+/* 上の段のロゴ・チーム名・色：押すと「チームの見た目」を開いて、その場で変えられる */
+.bared{position:relative;flex:none;min-height:var(--tap);min-width:var(--tap);padding:0 .4em;display:flex;align-items:center;justify-content:center;
+  background:#161b22;border:1px solid #30363d;border-radius:.5em;font-size:1em}
+.bared .ed{position:absolute;right:-.25em;top:-.3em;font-style:normal;font-size:.85em;line-height:1;padding:.15em .25em;border-radius:.4em;
+  background:#30363d;color:#e6edf3;pointer-events:none}
+.barlg img{height:2.6em;width:auto;max-width:3.4em;object-fit:contain}
+.barlg span{font-size:.9em;color:#8b949e}
+.barnm{flex:0 1 auto;min-width:0;justify-content:flex-start}
+.barcol{width:var(--tap);padding:0;background:var(--tcol,#30363d);border:2px solid rgba(255,255,255,.6)}
+/* チームの見た目（ロゴ・チーム名・色）をまとめて変えるシート */
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet-box{width:min(34em,100%);max-height:92%;overflow:auto;background:#161b22;border-top:3px solid #f5c518;border-radius:.9em .9em 0 0;
+  padding:1em 1em calc(1em + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:var(--gap)}
+.sheet-hd{display:flex;align-items:center;justify-content:space-between;gap:var(--gap)}
+.sheet-t{font-size:1.1em;font-weight:900;color:#fff}
+.sheet-sub{font-size:.95em;font-weight:900;color:#e6edf3;margin-top:var(--sep)}
+.nmrow{display:flex;gap:var(--gap)}
+.nmrow input{flex:1;min-width:0}
+.nmrow button{flex:none;font-weight:900}
+.lookbtn[hidden]{display:none}
+.aibtn{min-height:calc(var(--tap) * 1.1);font-weight:900;font-size:1em;background:#2d1f52;border-color:#8b6cff;color:#fff}
+.aires{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.aires:empty{display:none}
+.aires button{min-height:calc(var(--tap) * 1.5);border-radius:.5em;border:3px solid transparent;color:#fff;font-weight:900;font-size:.9em;
+  text-shadow:0 1px 2px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em}
+.aires button small{font-size:.75em;opacity:.9}
+.aires button.on{border-color:#fff;box-shadow:0 0 0 3px #f5c518}
 #wsmsg:empty{display:none}
+.bar .bartn{font-size:1.4em}
 #teambox{display:none}
 .dot{width:.7em;height:.7em;border-radius:50%;background:#6e7681;flex:none}
 .dot.on{background:#3fb950}.dot.off{background:#f85149}
@@ -209,7 +237,11 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 </div>
 
 <div class="bar">
-  <span class="dot" id="dot"></span><img class="barlogo" id="barlogo" alt="" hidden><span class="bartn" id="bartn"></span><span id="wsmsg">接続中…</span>
+  <span class="dot" id="dot"></span>
+  <button class="bared barlg" id="bar-logo" data-look="logo" aria-label="チームのロゴを変える"><img id="barlogo" alt="" hidden><span id="barlogo-no">ロゴ</span><i class="ed">✎</i></button>
+  <button class="bared barnm" id="bar-name" data-look="name" aria-label="チーム名を変える"><span class="bartn" id="bartn"></span><i class="ed">✎</i></button>
+  <button class="bared barcol" id="bar-col" data-look="col" aria-label="チームの色を変える"><i class="ed">✎</i></button>
+  <span id="wsmsg">接続中…</span>
   <span class="sp"></span>
   <button id="b-sec">表示 8秒</button>
 </div>
@@ -271,8 +303,12 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   </div>
 
   <div id="disp-bottom"></div>
-  <div class="hd lookhd">チームの色とロゴ</div>
-  <div class="note looknote">配信画面の選手名・スタメン・バッテリーに使う、チームの色とロゴです。決めるとすぐ配信画面に反映されます。</div>
+  <div class="sheet" id="look-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="look-t"><div class="sheet-box">
+  <div class="sheet-hd"><span class="sheet-t" id="look-t">チームの見た目</span><button id="look-close">✕ 閉じる</button></div>
+  <div class="note looknote">配信画面の選手名・スタメン・バッテリーに使う、チーム名・ロゴ・色です。決めるとすぐ配信画面に反映されます。</div>
+  <div class="sheet-sub" id="look-sec-name">チーム名</div>
+  <div class="nmrow"><input id="look-name" maxlength="20" placeholder="チーム名"><button id="look-name-ok">決める</button></div>
+  <div class="sheet-sub" id="look-sec-logo">ロゴ</div>
   <div class="look">
     <div class="lookpv" id="look-pv"><span id="look-pvlogo">ロゴなし</span></div>
     <div class="lookbtns">
@@ -280,8 +316,13 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
       <button class="lookbtn" id="look-del">ロゴを外す</button>
     </div>
   </div>
+  <div class="sheet-sub" id="look-sec-col">チームの色（強調色）</div>
+  <label class="lookbtn aibtn">✨ AIで色を作る（ロゴやユニフォームの写真から）<input type="file" id="look-ai" accept="image/*" hidden></label>
+  <div class="note looknote" id="look-ai-note">ロゴやユニフォームの写真をえらぶと、AIがチームカラーを3色作ります。押した色がチームの色になります。写真は色を作るためにAIサービス（Anthropic社）に送られ、ほかには使いません。</div>
+  <div class="aires" id="look-ai-res"></div>
   <div class="cols" id="look-cols"></div>
   <label class="colcus">ほかの色をえらぶ<input type="color" id="look-col"></label>
+  </div></div>
 
   <div class="hd">使い方</div>
   <div class="note">
@@ -406,8 +447,10 @@ function paint(){
   g('teambox').className = 'team ' + (SIDE || 'out');
   var lg = SIDE ? INFO.logo[SIDE] : '';
   if(lg){ g('logo').src = lg; g('logo').hidden = false; } else { g('logo').hidden = true; }
-  var blg = lg || LOOK.logo;
-  if(blg){ g('barlogo').src = blg; g('barlogo').hidden = false; } else { g('barlogo').hidden = true; }
+  var blg = LOOK.logo || lg;
+  if(blg){ g('barlogo').src = blg; g('barlogo').hidden = false; g('barlogo-no').hidden = true; }
+  else { g('barlogo').hidden = true; g('barlogo-no').hidden = false; }
+  g('bar-col').style.setProperty('--tcol', LOOK.col || '#30363d');
 
   var h = '';
   for(var n = 1; n <= 9; n++){
@@ -929,8 +972,67 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-disp]'), function(
     if(lookSend({disp:v})){ LOOK.disp = v; dispPaint(); toast(v === 'name' ? '名前を自動で出します' : v === 'order' ? '打順だけ出します' : '自動では出しません'); }
   });
 });
+// ── チームの見た目のシート（上の段のロゴ・チーム名・色から開く）──
+var AI_PAL = [];   // AIが作った色
+function lookOpen(sec){
+  g('look-name').value = teamName();
+  lookPaint();
+  g('look-sheet').hidden = false;
+  var t = g('look-sec-' + (sec || 'name'));
+  if(t) setTimeout(function(){ t.scrollIntoView({block:'start', behavior:'smooth'}); }, 50);
+}
+g('look-close').addEventListener('click', function(){ g('look-sheet').hidden = true; });
+g('look-sheet').addEventListener('click', function(e){ if(e.target === this) this.hidden = true; });
+Array.prototype.forEach.call(document.querySelectorAll('[data-look]'), function(b){
+  b.addEventListener('click', function(){ lookOpen(b.getAttribute('data-look')); });
+});
+g('look-name-ok').addEventListener('click', function(){
+  var nm = tidy(g('look-name').value).slice(0, 20);
+  if(!nm){ toast('チーム名を入れてください'); return; }
+  if(lookSend({name:nm})){ MYNAME = nm; try{ localStorage.setItem('athlee-team-name-' + ID, MYNAME); }catch(e){} paint(); toast('チーム名を「' + nm + '」にしました'); }
+});
+// AIで色を作る：写真を小さくして送り、3色を受け取る
+g('look-ai').addEventListener('change', function(){
+  var f = this.files && this.files[0]; this.value = '';
+  if(!f) return;
+  var bz = g('busy'), bzOld = bz.innerHTML;
+  bz.innerHTML = '✨ 色を作っています…<br><span style="font-size:.75em;font-weight:400">30秒ほどかかることがあります</span>';
+  bz.hidden = false;
+  var done = function(){ bz.hidden = true; bz.innerHTML = bzOld; };
+  shrinkImage(f).then(function(b64){
+    return fetch('/api/team-colors', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:ID, data:b64, mimeType:'image/jpeg'})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); });
+  }).then(function(res){
+    done();
+    if(!res.ok){ toast(res.j.error || '色を作れませんでした'); return; }
+    AI_PAL = res.j.colors || [];
+    lookSend({pal:AI_PAL.map(function(c){ return c.hex; })});
+    lookPaint();
+    toast('3色作りました。チームの色にしたい色を押してください');
+  }).catch(function(e){
+    done();
+    toast((e && e.message) || '色を作れませんでした。通信を確かめてください');
+  });
+});
+function aiPaint(){
+  var box = g('look-ai-res'); box.innerHTML = '';
+  var ROLE = {main:'メイン', sub:'サブ', accent:'差し色'};
+  AI_PAL.forEach(function(c){
+    var b = document.createElement('button'); b.type = 'button'; b.style.background = c.hex;
+    b.className = c.hex === LOOK.col ? 'on' : '';
+    b.innerHTML = '';
+    var a = document.createElement('span'); a.textContent = c.name || c.hex; b.appendChild(a);
+    var r = document.createElement('small'); r.textContent = ROLE[c.role] || ''; b.appendChild(r);
+    b.setAttribute('aria-label', 'チームの色を' + (c.name || c.hex) + 'にする');
+    b.addEventListener('click', function(){ if(lookSend({col:c.hex})){ LOOK.col = c.hex; lookPaint(); paint(); toast('チームの色を「' + (c.name || c.hex) + '」にしました'); } });
+    box.appendChild(b);
+  });
+}
 function lookPaint(){
   dispPaint();
+  aiPaint();
   var pv = g('look-pv'); if(!pv) return;
   pv.style.setProperty('--tcol', LOOK.col || '#30363d');
   var box = g('look-pvlogo');
@@ -943,7 +1045,7 @@ function lookPaint(){
     LOOK_COLS.forEach(function(c){
       var b = document.createElement('button'); b.type = 'button'; b.textContent = c[0]; b.style.background = c[1];
       b.setAttribute('data-col', c[1]); b.setAttribute('aria-label', 'チームの色を' + c[0] + 'にする');
-      b.addEventListener('click', function(){ if(lookSend({col:c[1]})){ LOOK.col = c[1]; lookPaint(); toast('チームの色を「' + c[0] + '」にしました'); } });
+      b.addEventListener('click', function(){ if(lookSend({col:c[1]})){ LOOK.col = c[1]; lookPaint(); paint(); toast('チームの色を「' + c[0] + '」にしました'); } });
       cols.appendChild(b);
     });
   }
@@ -952,7 +1054,7 @@ function lookPaint(){
 }
 g('look-col').addEventListener('change', function(){
   var c = this.value;
-  if(lookSend({col:c})){ LOOK.col = c; lookPaint(); toast('チームの色を変えました'); }
+  if(lookSend({col:c})){ LOOK.col = c; lookPaint(); paint(); toast('チームの色を変えました'); }
 });
 g('look-file').addEventListener('change', function(){
   var f = this.files && this.files[0]; this.value = '';
@@ -966,14 +1068,14 @@ g('look-file').addEventListener('change', function(){
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     URL.revokeObjectURL(url);
     var data = c.toDataURL('image/png');
-    if(lookSend({logo:data})){ LOOK.logo = data; lookPaint(); toast('ロゴを登録しました'); }
+    if(lookSend({logo:data})){ LOOK.logo = data; lookPaint(); paint(); toast('ロゴを登録しました'); }
   };
   im.onerror = function(){ URL.revokeObjectURL(url); toast('この画像は開けませんでした'); };
   im.src = url;
 });
 g('look-del').addEventListener('click', function(){
   if(!confirm('ロゴを外しますか？')) return;
-  if(lookSend({logo:''})){ LOOK.logo = ''; lookPaint(); toast('ロゴを外しました'); }
+  if(lookSend({logo:''})){ LOOK.logo = ''; lookPaint(); paint(); toast('ロゴを外しました'); }
 });
 
 // ── はじめて開いたときの同意（この端末・このチームで1回。内容を変えたら AGREE_VER を上げて、もう一度出す）──
@@ -1050,7 +1152,10 @@ function connect(){
       // 大会の一覧から消された（大会が終わった）チーム：この端末の登録も消す
       if(d.known === false){ gone(); return; }
       d.list.forEach(function(t){
-        if(t && t.id === ID){ if(t.name) MYNAME = t.name; LOOK.col = t.col || ''; LOOK.logo = t.logo || ''; LOOK.disp = t.disp || ''; }
+        if(t && t.id === ID){
+          if(t.name) MYNAME = t.name; LOOK.col = t.col || ''; LOOK.logo = t.logo || ''; LOOK.disp = t.disp || '';
+          if(Array.isArray(t.pal) && !AI_PAL.length) AI_PAL = t.pal.map(function(h, i){ return {hex:h, name:'', role:['main','sub','accent'][i]}; });
+        }
       });
       lookPaint();
       try{ localStorage.setItem('athlee-team-name-' + ID, MYNAME); }catch(e){}

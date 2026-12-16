@@ -10,6 +10,7 @@ const wss = new WebSocketServer({ server });
 
 // オーダー表のPDFは大きいことがあるので、読み取りの入口だけ上限を広げる（先に置く）
 app.use('/api/scan-team', express.json({ limit: '25mb' }));
+app.use('/api/team-colors', express.json({ limit: '15mb' }));
 app.use(express.json({ limit: '10mb' }));
 // 旧URLからの転送（ホーム画面に古いアイコンが残っていても開ける）。
 // 古いファイルがまだ public/ に残っているので、ファイルを返すより先にここで転送する。
@@ -362,6 +363,80 @@ app.post('/api/scan-team', async (req, res) => {
   }
 });
 
+// ── AIでチームの色を作る：ロゴ・ユニフォームの写真から、配信に合う3色を提案してもらう ──
+const COLOR_LIMIT_PER_HOUR = 20;
+const colorCount = {};
+const COLOR_SCHEMA = {
+  type: 'object',
+  properties: {
+    colors: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          hex:  { type: 'string', description: '色。#RRGGBB の形' },
+          name: { type: 'string', description: '色の名前（日本語で短く。例：紺、えんじ、山吹）' },
+          role: { type: 'string', description: 'main（いちばんのチームカラー）・sub（2番目）・accent（差し色）のどれか' }
+        },
+        required: ['hex', 'name', 'role'],
+        additionalProperties: false
+      }
+    }
+  },
+  required: ['colors'],
+  additionalProperties: false
+};
+const COLOR_PROMPT =
+  'これは野球チームのロゴ、またはユニフォームの写真です。このチームのチームカラーを3色選んでください。\n' +
+  '決まり：\n' +
+  '・ロゴやユニフォームに使われている色から選ぶ。芝・空・壁・肌など背景や人の色は使わない\n' +
+  '・1つ目 main：いちばん目立つチームカラー。配信画面で、この色の上に白い太字をのせるので、白い字がはっきり読める濃さにする（明るすぎる色は少し濃くする）\n' +
+  '・2つ目 sub：2番目に多い色。3つ目 accent：差し色（線や小さな印に使う）\n' +
+  '・白と黒は、ほかに色がないときだけ使う\n' +
+  '・hex は #RRGGBB の形。name は日本語の短い色の名前';
+app.post('/api/team-colors', async (req, res) => {
+  try {
+    const { id, data, mimeType } = req.body || {};
+    let known = false;
+    try { known = !!(teamList && JSON.parse(teamList).list.some((t) => t && t.id === id)); } catch (e) {}
+    if (!validId(id) || !known) return res.status(403).json({ error: 'このURLでは使えません' });
+    if (typeof data !== 'string' || !data || ['image/jpeg', 'image/png', 'image/webp'].indexOf(mimeType) < 0) {
+      return res.status(400).json({ error: '写真か画像（JPEG・PNG）を選んでください' });
+    }
+    const now = Date.now();
+    colorCount[id] = (colorCount[id] || []).filter((t) => now - t < 60 * 60 * 1000);
+    if (colorCount[id].length >= COLOR_LIMIT_PER_HOUR) return res.status(429).json({ error: '回数が多すぎます。しばらくしてからもう一度' });
+    colorCount[id].push(now);
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'AIの設定（APIキー）がサーバーにありません' });
+    if (!anthropic) anthropic = new Anthropic();
+    const response = await anthropic.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 2000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { format: { type: 'json_schema', schema: COLOR_SCHEMA } },
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: mimeType, data } },
+        { type: 'text', text: COLOR_PROMPT }
+      ] }]
+    });
+    if (response.stop_reason === 'refusal') return res.status(422).json({ error: '色を作れませんでした（別の画像で試してください）' });
+    const text = (response.content.find((b) => b.type === 'text') || {}).text || '';
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (e) { return res.status(502).json({ error: '結果がこわれていました。もう一度試してください' }); }
+    const colors = (Array.isArray(parsed.colors) ? parsed.colors : [])
+      .filter((c) => c && /^#[0-9a-fA-F]{6}$/.test(c.hex))
+      .slice(0, 3)
+      .map((c) => ({ hex: c.hex.toLowerCase(), name: String(c.name || '').slice(0, 10), role: ['main', 'sub', 'accent'].indexOf(c.role) >= 0 ? c.role : '' }));
+    if (!colors.length) return res.status(422).json({ error: '色を見つけられませんでした。ロゴやユニフォームが大きく写った画像で試してください' });
+    res.json({ colors });
+  } catch (err) {
+    console.warn('[team-colors]', err && err.status, err && err.message);
+    const status = err && err.status === 429 ? 429 : 500;
+    res.status(status).json({ error: status === 429 ? 'AIが混み合っています。少し待ってからもう一度' : '色を作れませんでした' });
+  }
+});
+
 let lastState = null;
 let lastCtlAt = 0;   // 預かっている状態を、かんたんスコアで操作した時刻
 let lastStateAt = 0;
@@ -554,7 +629,7 @@ wss.on('connection', (ws, req) => {
           d.list.forEach((row) => {
             const old = row && prev.find((p) => p && p.id === row.id);
             if (!old) return;
-            ['col', 'logo', 'disp'].forEach((k) => { if (old[k] && !row[k]) { row[k] = old[k]; changed = true; } });
+            ['col', 'logo', 'disp', 'pal'].forEach((k) => { if (old[k] && !row[k]) { row[k] = old[k]; changed = true; } });
           });
           setTeamList(changed ? JSON.stringify(d) : text, at);
         }
@@ -575,6 +650,13 @@ wss.on('connection', (ws, req) => {
       }
       // 配信での名前の出し方：name＝名前を出す / order＝打順だけ / none＝出さない
       if ('disp' in d && ['name', 'order', 'none'].indexOf(d.disp) >= 0) row.disp = d.disp;
+      // チーム名（チーム用アプリで直す。1〜20文字）
+      if (typeof d.name === 'string') { const nm = d.name.replace(/[\s　]+/g, ' ').trim().slice(0, 20); if (nm) row.name = nm; }
+      // AIで作った3色（あとでデザインに使えるように預かる）
+      if (Array.isArray(d.pal)) {
+        const pal = d.pal.filter((c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 3);
+        if (pal.length) row.pal = pal; else delete row.pal;
+      }
       if ('logo' in d) {
         if (typeof d.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(d.logo) && d.logo.length < 1500000) row.logo = d.logo;
         else delete row.logo;
