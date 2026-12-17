@@ -566,6 +566,7 @@ function paint(){
   g('b-def').innerHTML = '守備位置' + (DF_ON ? ' <small>配信中</small>' : '') + ' ›';
   if(typeof modePaint === 'function') modePaint();
   pvSide();
+  autoDef();   // 入力のシートを閉じたあとなど、切りかえを待っていたら、ここで切りかえる
   g('b-sec').textContent = SEC ? '表示 ' + SEC + '秒' : '消すまで表示';
 }
 function whoBtn(p){
@@ -1208,6 +1209,7 @@ g('agree-ok').addEventListener('click', function(){
   if(!g('agree-chk').checked) return;
   try{ localStorage.setItem(AGREE_KEY, AGREE_VER); }catch(e){}
   g('agree').hidden = true;
+  autoDef();
 });
 
 function connect(){
@@ -1269,6 +1271,7 @@ function connect(){
         }
       }
       paint();
+      autoDef();
       return;
     }
     // 大会の参加チーム一覧から、自分のチーム名を取る
@@ -1613,7 +1616,26 @@ function modeOpen(m){
   g('m-body').scrollTop = 0;
   modePaint();
 }
+// 攻守が入れかわったとき：守備になったら守備位置の画面を開き、攻撃になったら（自動で開いたものなら）閉じて打順に戻る。
+// 入れかわった時だけ動くので、守備中に「← 打順」で戻したら、次に入れかわるまではそのまま
+var SIDE_HALF = '', AUTO_DEF = false;
+function autoDef(){
+  if(!SIDE){ SIDE_HALF = ''; return; }
+  var key = SIDE + '|' + (INFO.half || '');
+  if(key === SIDE_HALF) return;
+  // 入力や操作の途中・同意の前なら、じゃましない（終わったあとの次の知らせで切りかえる）
+  if(MD || !g('sheet').hidden || !g('look-sheet').hidden || !g('agree').hidden) return;
+  var first = !SIDE_HALF;
+  SIDE_HALF = key;
+  var def = atkSide() !== SIDE;
+  if(def){
+    if(MODE !== 'def'){ if(MODE) modeClose(); modeOpen('def'); AUTO_DEF = true; if(!first) toast('守備になりました（守備位置の画面）'); }
+  } else if(MODE === 'def' && AUTO_DEF){
+    modeClose(); toast('攻撃になりました（打順の画面）');
+  }
+}
 function modeClose(){
+  AUTO_DEF = false;
   mdCancel();
   MODE = ''; g('mode').hidden = true; g('m-body').innerHTML = '';
   document.body.style.overflow = '';
@@ -1640,6 +1662,7 @@ function modePaint(){
   if(MD) return;      // 押している・つかんでいる最中は描き直さない
   var ord = MODE === 'ord', h = '';
   g('m-t').textContent = ord ? '打順' : '守備位置';
+  g('m-close').textContent = ord ? '✕ 戻る' : '← 打順に戻る';
   g('m-tip').textContent = ord
     ? '長押しでつかんで上下に動かすと、打順が変わります。控えの選手を打順に重ねると交代です。'
     : '名前を長押しでつかんで、別の守備位置に重ねると入れ替わります。控えの選手を重ねると交代です。';
@@ -1864,7 +1887,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17e';
+var APP_VER = '2026-12-17f';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
