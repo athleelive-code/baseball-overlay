@@ -2236,13 +2236,20 @@ var _DF_XY={'1':[386,405],'2':[386,515],'3':[575,330],'4':[490,222],'5':[197,330
 var _dfTimer=null;
 // ── 選手交代の表示 ──
 // だれからの交代か・変わった内容／アップになっている選手の名前／登録の情報（背番号・学年・守備位置）
-var _subTimer=null;
+var _subTimer=null, _subHid=null;
+// 交代の表示が消えたら、引っこめていた打者表示を戻す（そのあいだに別の打者が出ていれば戻さない）
+function _subEnd(){
+  g('ov-sub').classList.remove('on');
+  if(_subTimer){ clearTimeout(_subTimer); _subTimer=null; }
+  var back=_subHid; _subHid=null;
+  if(back && !_ltShownTeam) applyLowerThird(back);
+}
 var _POS_K={'1':'ピッチャー','2':'キャッチャー','3':'ファースト','4':'セカンド','5':'サード','6':'ショート','7':'レフト','8':'センター','9':'ライト','DH':'指名打者'};
 var _SUB_TAG_E={'代打':'PINCH HITTER','代走':'PINCH RUNNER','守備交代':'SUBSTITUTION','ピッチャー交代':'PITCHING CHANGE','選手交代':'SUBSTITUTION','守備位置の変更':'POSITION CHANGE'};
 function applySubTel(d){
   var el=g('ov-sub'); if(!el) return;
   if(_subTimer){ clearTimeout(_subTimer); _subTimer=null; }
-  if(!d || !d.on){ el.classList.remove('on'); return; }
+  if(!d || !d.on){ _subEnd(); return; }
   if(_ltState && _ltState.ltOn===false) return;
   var en=_lang()==='en', t=_teamLook(d.team, d.tn), pn=function(k){ return k ? (en ? _POS_LE[k] : _POS_K[k]) || '' : ''; };
   _setPal(el, t);
@@ -2265,10 +2272,11 @@ function applySubTel(d){
     add('', d.gr ? (en ? 'Gr.'+d.gr : d.gr+'年') : '');
     add('', pn(d.tag==='守備位置の変更' ? d.to : d.pos));
   }
-  // 打者の名前（右下）は、そのまま出しておく
+  // 打者の名前（右下）は、交代を出しているあいだ引っこめる
+  if(_ltShownTeam && _ltLast && !_ltLast.local){ _subHid=_ltLast; applyLowerThird({on:false}); }
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   var sec=Number(d.sec)||0;
-  if(sec>0) _subTimer=setTimeout(function(){ el.classList.remove('on'); _subTimer=null; }, sec*1000);
+  if(sec>0) _subTimer=setTimeout(_subEnd, sec*1000);
 }
 function applyDefense(d){
   var el=g('ov-df'); if(!el) return;
