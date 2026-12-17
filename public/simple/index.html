@@ -297,6 +297,27 @@ button:active{background:#30363d}
 .reg .rshow{flex:none;min-height:var(--tap);border-radius:.4em;background:#0d1117}
 .reg .rshow:empty{min-width:0;width:0;background:none}
 #reg-copyall,#reg-dummy,#reg-dummy-del{font-size:.8em}
+/* プレーの記録 */
+.bar #b-rec{background:#3a1418;border-color:#f85149;color:#fff}
+.bar #b-rec b{display:inline-block;margin-left:.3em;min-width:1.3em;padding:0 .25em;border-radius:.6em;background:#f85149;color:#fff;font-size:.8em}
+.bar #b-rec.hit{animation:recHit .6s ease-out}
+@keyframes recHit{0%{background:#f85149;transform:scale(1.15)}100%{background:#3a1418;transform:none}}
+body.recflash::after{content:'';position:fixed;inset:0;border:6px solid #f85149;pointer-events:none;z-index:200;animation:recFlash .7s ease-out forwards}
+@keyframes recFlash{0%{opacity:1}100%{opacity:0}}
+#rec-start-t{min-height:var(--tap);font-size:1em}
+.lbl{font-size:.8em;color:#8b949e;margin-top:var(--gap)}
+.seg{display:flex;gap:var(--gap)}
+.seg button{flex:1;font-size:.85em}
+.seg button.on{background:#f5c518;border-color:#f5c518;color:#111}
+.reclist{display:flex;flex-direction:column;gap:var(--gap);margin-top:var(--gap)}
+.recrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2em var(--gap);background:#0d1117;border:1px solid #30363d;border-radius:.5em;padding:.4em .5em}
+.recrow .rt{flex:none;font-weight:900;font-variant-numeric:tabular-nums;color:#f5c518;min-width:3.6em}
+.recrow .rs{flex:1 1 0;min-width:0;font-size:.85em;line-height:1.4}
+.recrow .rs small{display:block;color:#8b949e}
+.recrow .rs .memo{display:block;color:#9ec5ff;font-weight:700}
+.recrow .rb{flex:1 0 100%;display:flex;gap:var(--gap);margin-top:.2em}
+.recrow .rb button{flex:1;min-width:var(--tap);padding:0 .3em;font-size:.8em}
+#rec-copy,#rec-data{font-size:.8em}
 .wipe{font-size:.8em;color:#f85149;margin-top:var(--sep)}
 .nmode{display:flex;gap:var(--gap)}
 .ltset{display:flex;align-items:center;gap:var(--gap)}
@@ -387,6 +408,7 @@ body.wide.dense .mid{max-height:20em}
   <span class="dot" id="dot"></span><span class="msg" id="wsmsg">接続中…</span>
   <span class="sp"></span>
   <button id="b-subs" hidden>🔁 交代 <b id="b-subs-n">1</b></button>
+  <button id="b-rec" aria-label="この場面を記録">⏺ 記録<b id="b-rec-n" hidden></b></button>
   <button id="b-maxinn">7回制</button>
   <button id="b-share">⚙ 設定</button>
   <button id="b-full">本体</button>
@@ -612,6 +634,18 @@ body.wide.dense .mid{max-height:20em}
       <button data-lt="ltLift" data-v="0">下の端</button><button data-lt="ltLift" data-v="110">少し上</button><button data-lt="ltLift" data-v="240">もっと上</button></div>
     <button id="lt-try">試しに出す（5秒）</button>
 
+    <div class="sh" id="rec-sec">プレーの記録（YouTubeチャプター用）</div>
+    <div class="note">上の「⏺ 記録」を押すと、その場面を記録します。記録するのは、押したときより少し前の試合の様子（イニング・アウト・カウント・走者・得点）と時刻です。
+      配信開始の時刻をセットすると、配信の何分何秒かがわかります（あとからセット・直してもかまいません）。</div>
+    <div class="srow2"><button id="rec-start">📡 いま配信開始</button><input id="rec-start-t" type="time" step="1" aria-label="配信開始の時刻"></div>
+    <div class="note" id="rec-start-note"></div>
+    <div class="lbl">何秒前の様子を記録するか</div>
+    <div class="seg" id="rec-offs"><button data-recoff="0">0秒</button><button data-recoff="10">10秒前</button><button data-recoff="15">15秒前</button><button data-recoff="20">20秒前</button></div>
+    <div id="rec-list" class="reclist"></div>
+    <button id="rec-copy">📋 YouTubeチャプターの文をコピー</button>
+    <button id="rec-data">📋 記録のデータをコピー（AIで使う形）</button>
+    <button id="rec-wipe" class="wipe">この試合の記録を全部消す</button>
+
     <div class="sh">大会の参加チーム</div>
     <div class="note">大会の前にチームを登録し、チームごとのURLを各チームのスタッフに送っておきます（LINEなど）。
       スタッフはそのURLで、選手・背番号を前もって入れておけます。登録は大会中ずっと残ります。</div>
@@ -714,7 +748,7 @@ function undo(){
   commit();
 }
 // 変更を確定する（描画・保存・送信）
-function commit(){ S.at = Date.now(); paint(); save(); broadcast(); }
+function commit(){ S.at = Date.now(); paint(); save(); broadcast(); try{ recHist(); recPaint(); }catch(e){} }
 
 // ── 得点 ───────────────────────────────────────────────────────────────
 function arrOf(team){ return team === 'away' ? S.asc : S.hsc; }
@@ -1210,6 +1244,7 @@ function connect(){
       }
       if(d && d._ctl === true && d._simple && (Number(d.at) || 0) > (S.at || 0)){
         adoptState(d);
+        try{ recHist(); recPaint(); }catch(e2){}
       }
       if(d && d._teams && Array.isArray(d.list) && (Number(d.at) || 0) > REG.at){
         REG = {at:Number(d.at) || 0, list:d.list};
@@ -1648,6 +1683,162 @@ tap(g('b-share'), openShare);
 tap(g('share-close'), function(){ g('share').hidden = true; });
 tap(g('tqr-close'), function(){ g('tqr').hidden = true; });
 tap(g('reg-add'), regAdd);
+
+// ── プレーの記録（ワンタッチ）──────────────────────────────────────────
+// 「⏺ 記録」を押すと、押したときより少し前（設定の秒数）の試合の様子と時刻を、試合ごとに記録する。
+// 時刻は「起きた時刻」で持ち、配信開始の時刻は別に持つ（あとからセット・直しても、経過時間は正しく出る）。
+// 将来 AI で映像を調べるときに使えるよう、押したときの様子も一緒に残す
+var REC_KEY = 'athlee-simple-rec';
+var REC = {off:10, games:{}};     // games[試合の印] = {start:配信開始(ms)|null, list:[...]}
+try{ var _rc = JSON.parse(localStorage.getItem(REC_KEY) || 'null'); if(_rc && _rc.games) REC = _rc; }catch(e){}
+if([0, 10, 15, 20].indexOf(REC.off) < 0) REC.off = 10;
+var HIST = [];                    // 少し前の様子を探すための、変わるたびの様子（5分ぶん）
+function recSnap(){
+  var sum = function(a){ return (a || []).reduce(function(x, v){ return x + (typeof v === 'number' ? v : 0); }, 0); };
+  var atk = S.top ? 'away' : 'home';
+  return {inn:S.inn, top:!!S.top, b:S.b, s:S.s, o:S.o, r:{1:!!S.r[1], 2:!!S.r[2], 3:!!S.r[3]},
+    score:{away:sum(S.asc), home:sum(S.hsc)}, atk:atk, def:atk === 'away' ? 'home' : 'away',
+    away:S.aab || '先攻', home:S.hnm || '後攻', aid:S.aid || '', hid:S.hid || '',
+    bo:S.bo ? {away:S.bo.away || 1, home:S.bo.home || 1} : null};
+}
+function recHist(){
+  var now = Date.now();
+  HIST.push({t:now, snap:recSnap()});
+  while(HIST.length && HIST[0].t < now - 5 * 60 * 1000) HIST.shift();
+}
+// t の時点の様子（その時より前で、いちばん新しいもの）
+function recSnapAt(t){
+  for(var i = HIST.length - 1; i >= 0; i--) if(HIST[i].t <= t) return HIST[i].snap;
+  return HIST.length ? HIST[0].snap : recSnap();
+}
+function recGame(){
+  var k = String(S.gameId || 'x');
+  if(!REC.games[k]) REC.games[k] = {start:null, list:[], made:Date.now()};
+  // 古い試合の記録は、新しいほうから20試合だけ残す
+  var keys = Object.keys(REC.games).sort(function(a, b){ return (REC.games[b].made || 0) - (REC.games[a].made || 0); });
+  keys.slice(20).forEach(function(x){ delete REC.games[x]; });
+  return REC.games[k];
+}
+function recSave(){ try{ localStorage.setItem(REC_KEY, JSON.stringify(REC)); }catch(e){ toast('記録を保存できませんでした'); } }
+function hms(sec){
+  sec = Math.max(0, Math.round(sec));
+  var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+// 配信開始からの経過（秒）。配信開始より前にはしない。配信開始が未セットなら null
+function recSec(r, gm){ return gm.start ? Math.max(0, (r.at - gm.start) / 1000) : null; }
+function recSit(x){
+  var run = [1, 2, 3].filter(function(n){ return x.r[n]; });
+  var rs = !run.length ? '走者なし' : run.length === 3 ? '満塁' : run.map(function(n){ return n + '塁'; }).join('・');
+  return x.inn + '回' + (x.top ? '表' : '裏') + '　' + x.o + 'アウト・' + rs + '　' + x.b + 'B' + x.s + 'S';
+}
+function recPress(){
+  var now = Date.now(), gm = recGame();
+  var at = now - REC.off * 1000;
+  if(gm.start && at < gm.start) at = gm.start;   // 配信開始より前にはしない
+  var r = {id:now.toString(36), at:at, press:now, off:REC.off, note:'', sit:recSnapAt(at), now:recSnap()};
+  gm.list.push(r);
+  recSave(); recPaint();
+  // 押したことがはっきりわかるように：ボタンと画面のふちを光らせ、ふるわせ、知らせる
+  var b = g('b-rec'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+  document.body.classList.remove('recflash'); void document.body.offsetWidth; document.body.classList.add('recflash');
+  setTimeout(function(){ document.body.classList.remove('recflash'); }, 800);
+  if(navigator.vibrate){ try{ navigator.vibrate(40); }catch(e){} }
+  var sec = recSec(r, gm);
+  toast('記録しました' + (sec !== null ? '　' + hms(sec) : '') + '　' + recSit(r.sit));
+}
+function recPaint(){
+  var gm = recGame(), n = gm.list.length;
+  var bn = g('b-rec-n'); bn.hidden = !n; bn.textContent = n;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-recoff]'), function(b){
+    b.className = Number(b.getAttribute('data-recoff')) === REC.off ? 'on' : '';
+  });
+  var st = g('rec-start-t');
+  if(document.activeElement !== st){
+    if(gm.start){ var d = new Date(gm.start); st.value = [d.getHours(), d.getMinutes(), d.getSeconds()].map(function(v){ return (v < 10 ? '0' : '') + v; }).join(':'); }
+    else st.value = '';
+  }
+  g('rec-start-note').textContent = gm.start ? '配信開始をセットしました。記録の時刻は配信開始からの経過です。'
+    : 'まだ配信開始がセットされていません（記録はできます。あとでセットすると経過時間が出ます）。';
+  var list = gm.list.slice().sort(function(a, b){ return a.at - b.at; });
+  g('rec-list').innerHTML = list.length ? list.map(function(r){
+    var sec = recSec(r, gm), d = new Date(r.at);
+    var clock = d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() + ':' + (d.getSeconds() < 10 ? '0' : '') + d.getSeconds();
+    var x = r.sit, sc = x.away + ' ' + x.score.away + '-' + x.score.home + ' ' + x.home;
+    return '<div class="recrow"><span class="rt">' + (sec !== null ? hms(sec) : '—') + '</span>' +
+      '<span class="rs">' + esc(recSit(x)) + '<small>' + esc(sc) + '　' + clock + '（' + r.off + '秒前）</small>' +
+      (r.note ? '<span class="memo">' + esc(r.note) + '</span>' : '') + '</span>' +
+      '<span class="rb"><button data-recmv="' + r.id + ',-5" aria-label="5秒前へ">−5秒</button>' +
+      '<button data-recmv="' + r.id + ',5" aria-label="5秒後へ">＋5秒</button>' +
+      '<button data-recnote="' + r.id + '">✎ メモ</button>' +
+      '<button data-recdel="' + r.id + '" aria-label="消す">✕ 消す</button></span></div>';
+  }).join('') : '<div class="note">まだ記録はありません</div>';
+}
+function recById(id){ var gm = recGame(); for(var i = 0; i < gm.list.length; i++) if(gm.list[i].id === id) return gm.list[i]; return null; }
+tap(g('b-rec'), recPress);
+tap(g('rec-start'), function(){
+  var gm = recGame();
+  if(gm.start && !confirm('配信開始の時刻を、いまにし直しますか？')) return;
+  gm.start = Date.now(); recSave(); recPaint(); toast('配信開始をセットしました');
+});
+g('rec-start-t').addEventListener('change', function(){
+  var gm = recGame(), v = this.value;
+  if(!v){ gm.start = null; recSave(); recPaint(); return; }
+  var a = v.split(':').map(Number), d = new Date();
+  d.setHours(a[0] || 0, a[1] || 0, a[2] || 0, 0);
+  if(d.getTime() > Date.now() + 60000) d.setDate(d.getDate() - 1);   // 先の時刻なら、前の日のこと
+  gm.start = d.getTime(); recSave(); recPaint(); toast('配信開始を ' + v + ' にしました');
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-recoff]'), function(b){
+  tap(b, function(){ REC.off = Number(b.getAttribute('data-recoff')) || 0; recSave(); recPaint(); });
+});
+g('rec-list').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('button') : null; if(!b) return;
+  var a, r, gm = recGame();
+  if((a = b.getAttribute('data-recmv'))){
+    var p = a.split(','); r = recById(p[0]); if(!r) return;
+    r.at += Number(p[1]) * 1000;
+    if(gm.start && r.at < gm.start) r.at = gm.start;
+    r.sit = recSnapAt(r.at);     // 時刻を動かしたら、その時刻の様子にする（さかのぼれる5分のうち）
+    recSave(); recPaint();
+  } else if((a = b.getAttribute('data-recnote'))){
+    r = recById(a); if(!r) return;
+    var t = prompt('この場面のメモ（チャプターの名前に使います。例：センター前ヒット）', r.note || '');
+    if(t === null) return;
+    r.note = t.trim().slice(0, 40); recSave(); recPaint();
+  } else if((a = b.getAttribute('data-recdel'))){
+    r = recById(a); if(!r || !confirm('この記録を消しますか？')) return;
+    gm.list = gm.list.filter(function(x){ return x.id !== a; }); recSave(); recPaint();
+  }
+});
+// YouTubeのチャプター：0:00 から始め、時刻の順に「時刻 名前」
+tap(g('rec-copy'), function(){
+  var gm = recGame();
+  if(!gm.list.length){ toast('まだ記録はありません'); return; }
+  if(!gm.start){ toast('先に配信開始をセットしてください'); return; }
+  var lines = gm.list.slice().sort(function(a, b){ return a.at - b.at; }).map(function(r){
+    return hms(recSec(r, gm)) + ' ' + (r.note || recSit(r.sit).replace(/　/g, ' '));
+  });
+  if(!/^0:00 /.test(lines[0])) lines.unshift('0:00 配信開始');
+  copyText(lines.join('\n'));
+});
+// AIで使う形（試合ごとのまとめ。時刻は配信開始からの秒数も付ける）
+tap(g('rec-data'), function(){
+  var gm = recGame();
+  if(!gm.list.length){ toast('まだ記録はありません'); return; }
+  var out = {app:'AthleeLive', kind:'play-marks', ver:1, gameId:S.gameId, streamStart:gm.start ? new Date(gm.start).toISOString() : null,
+    marks:gm.list.slice().sort(function(a, b){ return a.at - b.at; }).map(function(r){
+      return {sec:recSec(r, gm), at:new Date(r.at).toISOString(), pressedAt:new Date(r.press).toISOString(), offsetSec:r.off,
+        note:r.note, situation:r.sit, atPress:r.now};
+    })};
+  copyText(JSON.stringify(out, null, 1));
+});
+tap(g('rec-wipe'), function(){
+  var gm = recGame();
+  if(!gm.list.length){ toast('まだ記録はありません'); return; }
+  if(!confirm('この試合の記録（' + gm.list.length + '件）を全部消しますか？')) return;
+  gm.list = []; recSave(); recPaint();
+});
 
 // ── テスト用のダミー（2チーム・各20名。男女混合・カタカナの名前あり・ロゴ・監督名つき）──
 // 参加チームに「ダミー」の印（dummy）を付けて入れる。選手は、そのチームのアプリと同じつなぎ方でサーバーに預ける
@@ -2312,13 +2503,14 @@ function tcPaint(){
 window.addEventListener('orientationchange', function(){ setTimeout(layout, 300); });
 layout();
 paint();
+try{ recHist(); recPaint(); }catch(e){}
 connect();
 wake();
 
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17h';
+var APP_VER = '2026-12-17j';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
