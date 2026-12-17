@@ -19,6 +19,11 @@
 html.dense{--tap:max(24px,2.2em);--gap:max(4px,.35em);--sep:max(8px,.7em)}
 html.dense body{max-width:100%;font-size:clamp(10px,min(2.4vw,1.75vh),20px)}
 html.dense .mode,html.dense .sbox,html.dense .sheet-box{max-width:none;width:100%}
+/* PCでは名前とふりがなを横に並べて、名前を大きく（行の高さはそのまま）*/
+html.dense .row .who > span:last-child{display:flex;align-items:baseline;gap:.6em;min-width:0}
+html.dense .row .who .nm{flex:none;max-width:100%;font-size:1.3em}
+html.dense .row .who .no{font-size:1.15em}
+html.dense .row .who .ym{display:inline;flex:0 1 auto;min-width:0;font-size:.85em}
 body{margin:0 auto;max-width:min(100%,34em);background:#0d1117;color:#e6edf3;
   font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
   /* 幅と高さの小さいほうに合わせる。ブラウザが「PC版サイト」として広い幅で開いても、
@@ -1895,7 +1900,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17h';
+var APP_VER = '2026-12-17i';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
