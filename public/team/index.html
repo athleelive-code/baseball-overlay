@@ -15,6 +15,10 @@
    --sep : 役割のちがうかたまりの間
    文字が大きい画面（「PC版サイト」で開かれたときなど）では、文字に合わせて大きくする */
 :root{--tap:max(48px,2.6em);--gap:max(8px,.45em);--sep:max(16px,.9em)}
+/* ?dense=1 … PCのかんたんスコアの中に並べたとき。マウスで使うので、全体を細かく詰めて打順1〜9が一画面に入るようにする */
+html.dense{--tap:max(24px,2.2em);--gap:max(4px,.35em);--sep:max(8px,.7em)}
+html.dense body{max-width:100%;font-size:clamp(10px,min(2.4vw,1.75vh),20px)}
+html.dense .mode,html.dense .sbox,html.dense .sheet-box{max-width:none;width:100%}
 body{margin:0 auto;max-width:min(100%,34em);background:#0d1117;color:#e6edf3;
   font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
   /* 幅と高さの小さいほうに合わせる。ブラウザが「PC版サイト」として広い幅で開いても、
@@ -426,6 +430,7 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 <div class="busy" id="busy" hidden>📷 読み取り中…<br><span style="font-size:.75em;font-weight:400">1分ほどかかることがあります</span></div>
 <div class="toast" id="toast"></div>
 
+<script>if(/[?&]dense=1/.test(location.search)) document.documentElement.classList.add('dense');</script>
 <script>
 'use strict';
 var g = function(id){ return document.getElementById(id); };
@@ -1890,7 +1895,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17g';
+var APP_VER = '2026-12-17h';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

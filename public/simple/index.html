@@ -369,6 +369,10 @@ body.wide.two .col-team{flex:1 1 0}
   border:1px solid #30363d;background:#0d1117;color:#e6edf3;padding:0 .5em}
 .tc-box{flex:1;min-height:0;display:flex}
 .tc-box iframe{flex:1;width:100%;min-height:0;border:1px solid #30363d;border-radius:.6em;background:#0d1117}
+/* PCをマウスで使うとき（dense）：ブラウザを縮小したときのように、全体を細かく詰めて一画面に収める。
+   指で押す端末（タブレット）では使わないので、押すところの決まり（48px）はタブレット・スマホでは今までどおり */
+body.wide.dense{--tap:26px;--gap:5px;--sep:10px;font-size:clamp(10px,min(.85vw,1.7vh),20px)}
+body.wide.dense .mid{max-height:20em}
 .tc-box.empty{align-items:center;justify-content:center;text-align:center;padding:1.2em;border:1px dashed #30363d;
   border-radius:.6em;color:#8b949e;font-size:.9em;line-height:1.7}
 </style>
@@ -2139,13 +2143,17 @@ load();
 var WIDE = 0;   // 0＝スマホ（1列） / 2＝2列 / 3＝3列
 var MQ3 = window.matchMedia('(min-width:1280px) and (min-height:600px)');
 var MQ2 = window.matchMedia('(min-width:760px) and (min-height:600px)');
+var MQF = window.matchMedia('(hover:hover) and (pointer:fine)');
+var DENSE = false;
 function layout(){
   // スマホは横並びにしない。ブラウザの「PC版サイト」がオンだと、スマホでも幅がPCなみに見えてしまうので、
   // 端末の画面そのものの大きさ（短い辺が600未満ならスマホ）でも確かめる
   var big = Math.min(screen.width || 0, screen.height || 0) >= 600;
   var w = !big ? 0 : MQ3.matches ? 3 : MQ2.matches ? 2 : 0;
-  if(w === WIDE) return;
-  WIDE = w;
+  var dense = !!w && MQF.matches;   // PCをマウスで使っている
+  if(w === WIDE && dense === DENSE) return;
+  WIDE = w; DENSE = dense;
+  document.body.classList.toggle('dense', dense);
   document.body.classList.toggle('wide', !!w);
   document.body.classList.toggle('two', w === 2);
   if(w) tcPaint();
@@ -2170,12 +2178,12 @@ function tcPaint(){
         : 'まだ大会の参加チームがありません。上の「⚙ 設定」→「大会の参加チーム」でチームを追加してください。';
       return;
     }
-    var fr = box.querySelector('iframe');
-    if(fr && fr.getAttribute('data-id') === cur) return;   // 同じチームなら開き直さない（入力中のものを消さない）
+    var fr = box.querySelector('iframe'), fkey = cur + (DENSE ? '|d' : '');
+    if(fr && fr.getAttribute('data-id') === fkey) return;   // 同じチームなら開き直さない（入力中のものを消さない）
     box.className = 'tc-box'; box.innerHTML = '';
     fr = document.createElement('iframe');
-    fr.src = '/team/?id=' + encodeURIComponent(cur);
-    fr.setAttribute('data-id', cur);
+    fr.src = '/team/?id=' + encodeURIComponent(cur) + (DENSE ? '&dense=1' : '');
+    fr.setAttribute('data-id', fkey);
     fr.title = side === 'away' ? '先攻のチーム' : '後攻のチーム';
     box.appendChild(fr);
   });
@@ -2192,7 +2200,7 @@ function tcPaint(){
     tcPaint();
   });
 });
-[MQ3, MQ2].forEach(function(m){ if(m.addEventListener) m.addEventListener('change', layout); else if(m.addListener) m.addListener(layout); });
+[MQ3, MQ2, MQF].forEach(function(m){ if(m.addEventListener) m.addEventListener('change', layout); else if(m.addListener) m.addListener(layout); });
 window.addEventListener('orientationchange', function(){ setTimeout(layout, 300); });
 layout();
 paint();
@@ -2202,7 +2210,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17d';
+var APP_VER = '2026-12-17e';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
