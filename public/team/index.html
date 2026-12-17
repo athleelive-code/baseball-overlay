@@ -387,6 +387,8 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
   <div class="note looknote">配信画面の選手名・スタメン・バッテリーに使う、チーム名・ロゴ・色です。決めるとすぐ配信画面に反映されます。</div>
   <div class="sheet-sub" id="look-sec-name">チーム名</div>
   <div class="nmrow"><input id="look-name" maxlength="20" placeholder="チーム名"><button id="look-name-ok">決める</button></div>
+  <div class="sheet-sub" id="look-sec-coach">監督</div>
+  <div class="nmrow"><input id="look-coach" maxlength="20" placeholder="監督の名前（例：山田 太一）"><button id="look-coach-ok">決める</button></div>
   <div class="sheet-sub" id="look-sec-logo">ロゴ</div>
   <div class="look">
     <div class="lookpv" id="look-pv"><span id="look-pvlogo">ロゴなし</span></div>
@@ -479,7 +481,7 @@ function numSort(a, b){ return (Number(a.num) || 999) - (Number(b.num) || 999); 
 // 試合の情報（コントローラーから届く）と、大会の参加チーム一覧（かんたんスコアから届く）
 var INFO = {aab:'先攻', hnm:'後攻', mySide:null, nameMode:'sei', logo:{away:'', home:''}};
 // 自分のチームの色とロゴ（大会の参加チーム一覧の、自分の行）
-var LOOK = {col:'', logo:'', disp:''};
+var LOOK = {col:'', logo:'', disp:'', coach:''};
 
 // ── 配信に出す名前 ─────────────────────────────────────────────────────
 // 大会の設定が「苗字だけ」なら、スペースの前（苗字）だけを配信に送る。フルネームは送らない。
@@ -1110,6 +1112,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-disp]'), function(
 var AI_PAL = [];   // AIが作った色
 function lookOpen(sec){
   g('look-name').value = teamName();
+  g('look-coach').value = LOOK.coach || '';
   lookPaint();
   g('look-sheet').hidden = false;
   var t = g('look-sec-' + (sec || 'name'));
@@ -1124,6 +1127,11 @@ g('look-name-ok').addEventListener('click', function(){
   var nm = tidy(g('look-name').value).slice(0, 20);
   if(!nm){ toast('チーム名を入れてください'); return; }
   if(lookSend({name:nm})){ MYNAME = nm; try{ localStorage.setItem('athlee-team-name-' + ID, MYNAME); }catch(e){} paint(); toast('チーム名を「' + nm + '」にしました'); }
+});
+// 監督名（空にして決めると消える）
+g('look-coach-ok').addEventListener('click', function(){
+  var c = tidy(g('look-coach').value).slice(0, 20);
+  if(lookSend({coach:c})){ LOOK.coach = c; toast(c ? '監督を「' + c + '」にしました' : '監督名を消しました'); }
 });
 // AIで色を作る：写真を小さくして送り、3色を受け取る
 g('look-ai').addEventListener('change', function(){
@@ -1293,7 +1301,7 @@ function connect(){
       if(d.known === false){ gone(); return; }
       d.list.forEach(function(t){
         if(t && t.id === ID){
-          if(t.name) MYNAME = t.name; LOOK.col = t.col || ''; LOOK.logo = t.logo || ''; LOOK.disp = t.disp || '';
+          if(t.name) MYNAME = t.name; LOOK.col = t.col || ''; LOOK.logo = t.logo || ''; LOOK.disp = t.disp || ''; LOOK.coach = t.coach || '';
           if(Array.isArray(t.pal) && !AI_PAL.length) AI_PAL = t.pal.map(function(h, i){ return {hex:h, name:'', role:['main','sub','accent'][i]}; });
         }
       });
@@ -1900,7 +1908,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17i';
+var APP_VER = '2026-12-17j';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

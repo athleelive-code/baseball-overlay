@@ -633,7 +633,7 @@ wss.on('connection', (ws, req) => {
           d.list.forEach((row) => {
             const old = row && prev.find((p) => p && p.id === row.id);
             if (!old) return;
-            ['col', 'logo', 'disp', 'pal'].forEach((k) => { if (old[k] && !row[k]) { row[k] = old[k]; changed = true; } });
+            ['col', 'logo', 'disp', 'pal', 'coach'].forEach((k) => { if (old[k] && !row[k]) { row[k] = old[k]; changed = true; } });
           });
           setTeamList(changed ? JSON.stringify(d) : text, at);
         }
@@ -656,6 +656,8 @@ wss.on('connection', (ws, req) => {
       if ('disp' in d && ['name', 'order', 'none'].indexOf(d.disp) >= 0) row.disp = d.disp;
       // チーム名（チーム用アプリで直す。1〜20文字）
       if (typeof d.name === 'string') { const nm = d.name.replace(/[\s　]+/g, ' ').trim().slice(0, 20); if (nm) row.name = nm; }
+      // 監督名（チーム用アプリで入れる。0〜20文字。空なら消す）
+      if (typeof d.coach === 'string') { const c = d.coach.replace(/[\s　]+/g, ' ').trim().slice(0, 20); if (c) row.coach = c; else delete row.coach; }
       // AIで作った3色（あとでデザインに使えるように預かる）
       if (Array.isArray(d.pal)) {
         const pal = d.pal.filter((c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 3);

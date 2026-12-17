@@ -296,7 +296,7 @@ button:active{background:#30363d}
 .reg .rlogo img{height:1.8em;width:auto;max-width:3em;object-fit:contain}
 .reg .rshow{flex:none;min-height:var(--tap);border-radius:.4em;background:#0d1117}
 .reg .rshow:empty{min-width:0;width:0;background:none}
-#reg-copyall{font-size:.8em}
+#reg-copyall,#reg-dummy,#reg-dummy-del{font-size:.8em}
 .wipe{font-size:.8em;color:#f85149;margin-top:var(--sep)}
 .nmode{display:flex;gap:var(--gap)}
 .ltset{display:flex;align-items:center;gap:var(--gap)}
@@ -619,6 +619,8 @@ body.wide.dense .mid{max-height:20em}
       <button id="reg-add">追加</button></div>
     <div id="reg-list" class="reglist"></div>
     <button id="reg-copyall">全チームのURLをまとめてコピー</button>
+    <button id="reg-dummy">🧪 テスト用：ダミーの2チームを作る</button>
+    <button id="reg-dummy-del">🧪 ダミーのチームだけ消す</button>
     <button id="reg-wipe" class="wipe">大会終了：参加チームと選手の登録を全部消す</button>
     <div class="note">大会が終わったら押してください。サーバーと各チームのスマホに残っている選手の登録も消えます。
       押し忘れても、最後の変更から60日たつと自動で消えます。</div>
@@ -1631,6 +1633,80 @@ tap(g('b-share'), openShare);
 tap(g('share-close'), function(){ g('share').hidden = true; });
 tap(g('tqr-close'), function(){ g('tqr').hidden = true; });
 tap(g('reg-add'), regAdd);
+
+// ── テスト用のダミー（2チーム・各20名。男女混合・カタカナの名前あり・ロゴ・監督名つき）──
+// 参加チームに「ダミー」の印（dummy）を付けて入れる。選手は、そのチームのアプリと同じつなぎ方でサーバーに預ける
+var DUMMY_TEAMS = [
+  {name:'ダミー北陸ファイターズ', ab:'HF', col:'#1f4fa0', coach:'山田 太一', players:[
+    ['松本 大翔','まつもと ひろと'],['ブラウン エマ','ぶらうん えま'],['高橋 蓮','たかはし れん'],['中島 さくら','なかじま さくら'],
+    ['マルティネス 翔太','まるてぃねす しょうた'],['伊藤 陽向','いとう ひなた'],['小林 美咲','こばやし みさき'],['加藤 湊','かとう みなと'],
+    ['吉田 ジョシュア','よしだ じょしゅあ'],['山口 結衣','やまぐち ゆい'],['森 悠真','もり ゆうま'],['池田 律','いけだ りつ'],
+    ['橋本 ひまり','はしもと ひまり'],['石川 颯太','いしかわ そうた'],['前田 アンナ','まえだ あんな'],['藤田 大和','ふじた やまと'],
+    ['岡田 朝陽','おかだ あさひ'],['後藤 心春','ごとう こはる'],['長谷川 樹','はせがわ いつき'],['村上 ケンジ','むらかみ けんじ']]},
+  {name:'ダミー若狭マリンズ', ab:'WM', col:'#c8102e', coach:'佐々木 恵美', players:[
+    ['西村 蒼','にしむら あお'],['グエン リン','ぐえん りん'],['坂本 陸','さかもと りく'],['遠藤 莉子','えんどう りこ'],
+    ['青木 カイ','あおき かい'],['藤井 奏太','ふじい かなた'],['福田 芽依','ふくだ めい'],['三浦 隼人','みうら はやと'],
+    ['シルバ 大輝','しるば だいき'],['太田 葵','おおた あおい'],['原田 晴','はらだ はる'],['松田 エミリー','まつだ えみりー'],
+    ['中野 瑛太','なかの えいた'],['小野 結菜','おの ゆいな'],['竹内 一颯','たけうち いぶき'],['金子 ノア','かねこ のあ'],
+    ['和田 琉生','わだ りゅうせい'],['中山 杏','なかやま あん'],['石井 光','いしい ひかる'],['上田 ルカ','うえだ るか']]}
+];
+// 打順1〜9の守備位置と背番号（10番目からは控え）
+var DUMMY_POS = ['8','4','6','1','2','3','5','7','9'];
+var DUMMY_NUM = ['8','4','6','1','2','3','5','7','9','10','11','12','13','14','15','16','17','18','19','20'];
+var DUMMY_GR = ['6','6','5','6','6','5','4','6','5','4','6','5','4','6','5','4','6','5','4','4'];
+// ロゴ：チームの色の丸に、白い縁と英字2文字（PNG）
+function dummyLogo(ab, col){
+  var c = document.createElement('canvas'); c.width = c.height = 256;
+  var x = c.getContext('2d');
+  x.fillStyle = col; x.beginPath(); x.arc(128, 128, 120, 0, Math.PI * 2); x.fill();
+  x.lineWidth = 12; x.strokeStyle = '#ffffff'; x.beginPath(); x.arc(128, 128, 104, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = '#ffffff'; x.font = '900 104px "Hiragino Sans","Noto Sans JP",Arial,sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ab, 128, 136);
+  return c.toDataURL('image/png');
+}
+function dummyPlayers(list){
+  var base = Date.now().toString(36);
+  return list.map(function(nm, i){
+    return {id:base + 'd' + i + Math.random().toString(36).slice(2, 5), name:nm[0], yomi:nm[1], num:DUMMY_NUM[i],
+      pos:i < 9 ? DUMMY_POS[i] : '', order:i < 9 ? i + 1 : 0, gr:DUMMY_GR[i]};
+  });
+}
+// 選手は、チーム用アプリと同じつなぎ方（team=1）で、そのチームの分としてサーバーに預ける
+function dummySendPlayers(id, players){
+  var w;
+  try{ w = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?team=1&id=' + id); }catch(e){ return; }
+  w.onopen = function(){
+    try{ w.send(JSON.stringify({_teamapp:true, id:id, at:Date.now(), players:players})); }catch(e){}
+    setTimeout(function(){ try{ w.close(); }catch(e){} }, 1500);
+  };
+}
+function dummyRemove(){
+  var had = REG.list.some(function(t){ return t.dummy; });
+  REG.list.forEach(function(t){ if(t.dummy){ if(S.aid === t.id) S.aid = ''; if(S.hid === t.id) S.hid = ''; } });
+  REG.list = REG.list.filter(function(t){ return !t.dummy; });
+  return had;
+}
+tap(g('reg-dummy'), function(){
+  if(!ws || ws.readyState !== 1){ toast('サーバーにつながっていません'); return; }
+  if(REG.list.some(function(t){ return t.dummy; }) && !confirm('ダミーのチームはもうあります。作り直しますか？')) return;
+  dummyRemove();
+  var made = DUMMY_TEAMS.map(function(d){
+    var id = ''; while(id.length < 10) id += Math.random().toString(36).slice(2);
+    var t = {id:id.slice(0, 10), name:d.name, col:d.col, coach:d.coach, logo:dummyLogo(d.ab, d.col), dummy:true};
+    REG.list.push(t);
+    return {id:t.id, players:dummyPlayers(d.players)};
+  });
+  regChanged(); commit();
+  // 参加チームの一覧がサーバーに届いてから、選手を預ける
+  setTimeout(function(){ made.forEach(function(m){ dummySendPlayers(m.id, m.players); }); }, 800);
+  toast('ダミーの2チームを作りました（「この試合のチーム」で選べます）');
+});
+tap(g('reg-dummy-del'), function(){
+  if(!REG.list.some(function(t){ return t.dummy; })){ toast('ダミーのチームはありません'); return; }
+  if(!confirm('ダミーのチーム（名前が「ダミー」で始まる、このボタンで作ったもの）を消しますか？')) return;
+  dummyRemove(); regChanged(); commit();
+  toast('ダミーのチームを消しました');
+});
 g('reg-name').addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); regAdd(); } });
 g('reg-list').addEventListener('click', function(ev){
   var b = ev.target.closest ? ev.target.closest('button') : null;
@@ -2210,7 +2286,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17e';
+var APP_VER = '2026-12-17f';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
