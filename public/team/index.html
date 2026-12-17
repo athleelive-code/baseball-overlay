@@ -90,12 +90,9 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .row .show.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .row .edit{flex:none;width:var(--tap);min-width:var(--tap);padding:0;font-size:1.1em;color:#8b949e}
 /* 塁の札（攻撃中）：1塁・2塁・3塁は色つき、いまの打者は「打席」 */
-.who .rbadge{flex:none;font-size:.7em;font-weight:900;line-height:1;padding:.3em .35em;border-radius:.3em}
+.who .rbadge{flex:none;font-size:.7em;font-weight:900;line-height:1;padding:.3em .35em;border-radius:.3em;color:#111}
+.who .rbadge.b1{background:#3fdc6a}.who .rbadge.b2{background:#58a6ff}.who .rbadge.b3{background:#f0883e}
 .who .rbadge.bat{background:transparent;color:#f5c518;border:1px solid #f5c518}
-/* 塁：黄色のひし形の中に数字 */
-.who .rbase{flex:none;position:relative;width:1.5em;height:1.5em;margin:0 .1em;display:inline-flex;align-items:center;justify-content:center}
-.who .rbase::before{content:'';position:absolute;inset:.17em;background:#f5c518;border-radius:.12em;transform:rotate(45deg)}
-.who .rbase i{position:relative;font-style:normal;font-size:.8em;font-weight:900;color:#111;line-height:1}
 .lineup.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .team .tn{font-size:1.15em;font-weight:800;line-height:1.2;word-break:break-all}
 
@@ -603,8 +600,7 @@ function runBadge(n){
   var b = runBase(n), bat = INFO.bo && Number(INFO.bo[SIDE]) === n;
   if(!b && !bat) return '';
   // 名前のボタンの中に小さく入れる（名前が見えなくならないように）。名前のところを押すと直せる
-  // 塁は黄色のひし形の中に数字。いまの打者は「打席」
-  return {n:n, html:b ? '<span class="rbase" aria-label="' + b + '塁"><i>' + b + '</i></span>' : '<span class="rbadge bat">打席</span>'};
+  return {n:n, html:'<span class="rbadge' + (b ? ' b' + b : ' bat') + '">' + (b ? b + '塁' : '打席') + '</span>'};
 }
 function runFixOpen(n){
   n = Number(n) || 0;
@@ -1953,7 +1949,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17l';
+var APP_VER = '2026-12-17k';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
