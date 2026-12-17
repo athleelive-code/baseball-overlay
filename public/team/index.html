@@ -545,7 +545,7 @@ function paint(){
     } else {
       h += '<button class="pos none" data-ord="' + n + '">−</button>' +
         '<button class="who empty" data-ord="' + n + '">＋ 選手を選ぶ</button>' +
-        '<span style="width:calc(3.4em + var(--tap) + var(--gap));flex:none"></span>';
+        showOrdBtn(n);
     }
     h += '</div>';
   }
@@ -574,10 +574,18 @@ function whoBtn(p){
     '<button class="edit" data-edit="' + p.id + '" aria-label="直す">✎</button>';
 }
 function showBtn(p){
-  var on = LT_ON === p.id;
+  // 打順だけが出ているときも、その打順の選手の ■ を光らせる（押すと消える）
+  var on = LT_ON === p.id || (p.order && LT_ON === 'o' + p.order);
   // 試合に入っていないときも押せる（プレビューにだけ出る）
   var dim = SIDE && (INFO.ltOn === false || (INFO.ltAtk !== false && SIDE !== atkSide()));
   return '<button class="show' + (on ? ' on' : '') + (dim && !on ? ' off' : '') + '" data-show="' + p.id + '">' + (on ? '■' : '▶') + '</button>';
+}
+
+// 選手が入っていない打順でも、▶ で「3番」のように打順だけを手で出せる（■ で消す）
+function showOrdBtn(n){
+  var on = LT_ON === 'o' + n;
+  var dim = SIDE && (INFO.ltOn === false || (INFO.ltAtk !== false && SIDE !== atkSide()));
+  return '<button class="show' + (on ? ' on' : '') + (dim && !on ? ' off' : '') + '" data-showord="' + n + '" aria-label="' + n + '番を配信に出す">' + (on ? '■' : '▶') + '</button>';
 }
 
 // ── 選ぶ画面（下から出る）──────────────────────────────────────────────
@@ -910,8 +918,8 @@ function pvLocal(msg){
   try{ f.contentWindow.postMessage({_ltLocal:true, msg:msg}, location.origin); }catch(e){}
 }
 function showPlayer(id){
-  if(LT_ON === id){ hidePlayer(); return; }
   var p = byId(id);
+  if(LT_ON === id || (p && p.order && LT_ON === 'o' + p.order)){ hidePlayer(); return; }
   if(!p) return;
   if(noSpace(p)){ toast('配信には苗字だけを出します。「' + (p.name || '') + '」の苗字と名前の間にスペースを入れてください（名前を押すと直せます）'); return; }
   if(!SIDE){
@@ -931,6 +939,27 @@ function showPlayer(id){
   sendRaw({_lt:true, team:SIDE, on:true, sec:SEC, tn:teamName(),
     p:{num:p.num, name:airName(p), yomi:airYomi(p), pos:p.pos, order:p.order || 0, gr:p.gr || ''}});
   LT_ON = id;
+  clearTimeout(LT_TIMER);
+  if(SEC > 0) LT_TIMER = setTimeout(function(){ LT_ON = ''; paint(); }, SEC * 1000 + 300);
+  paint();
+}
+// 打順だけを出す（名前は出さない）。もう一度押すと消す
+function showOrder(n){
+  n = Number(n) || 0;
+  if(!n) return;
+  if(LT_ON === 'o' + n){ hidePlayer(); return; }
+  var msg = {_lt:true, on:true, sec:SEC, tn:teamName(), p:{order:n, ordOnly:true}};
+  if(!SIDE){
+    if(!PV_ON){ PV_ON = true; try{ localStorage.setItem('athlee-team-pv', '1'); }catch(e){} pvPaint(); }
+    msg.logo = ''; pvLocal(msg);
+    if(!PV_LOCAL) toast('試合に入っていないので、プレビューにだけ出します（配信には出ません）');
+    PV_LOCAL = true;
+  } else {
+    PV_LOCAL = false;
+    if(!canAir()) return;
+    msg.team = SIDE; sendRaw(msg);
+  }
+  LT_ON = 'o' + n;
   clearTimeout(LT_TIMER);
   if(SEC > 0) LT_TIMER = setTimeout(function(){ LT_ON = ''; paint(); }, SEC * 1000 + 300);
   paint();
@@ -1225,13 +1254,15 @@ function connect(){
       }
       // かんたんスコアの「名前を自動」で、打席が変わって名前が出たときは、
       // こちらの ▶／■ もその選手に合わせる（打席が変わったときだけ。■ で消したあとは次の打者まで出さない）
-      if(SIDE && d.an && d.an[SIDE] && d.bo && d.ltOn !== false && (d.top !== false ? 'away' : 'home') === SIDE){
+      var autoOn = (d.an && d.an[SIDE]) || (d.oo && d.oo[SIDE]);
+      if(SIDE && autoOn && d.bo && d.ltOn !== false && (d.top !== false ? 'away' : 'home') === SIDE){
         var n = Number(d.bo[SIDE]) || 1, key = d.inn + '|' + (d.top !== false) + '|' + n;
         if(key !== AUTO_KEY){
           AUTO_KEY = key;
           var hit = null;
           T.players.forEach(function(p){ if(Number(p.order) === n) hit = p; });
-          LT_ON = hit ? hit.id : '';
+          // 名前を自動 → その選手 ／ 打順だけ（または選手がいない打順）→ 打順の ▶
+          LT_ON = hit && !(d.oo && d.oo[SIDE] && !(d.an && d.an[SIDE])) ? hit.id : 'o' + n;
           clearTimeout(LT_TIMER);
         }
       }
@@ -1292,6 +1323,7 @@ document.addEventListener('click', function(ev){
   if((a = b.getAttribute('data-esave')) !== null) return savePlayer(a);
   if((a = b.getAttribute('data-edel')) !== null) return delPlayer(a);
   if((a = b.getAttribute('data-show')) !== null) return showPlayer(a);
+  if((a = b.getAttribute('data-showord')) !== null) return showOrder(a);
   if(b.hasAttribute('data-bulkok')) return bulkOk();
   if(b.hasAttribute('data-scanok')) return scanOk();
   if((a = b.getAttribute('data-kind')) !== null) return kindSet(a);
@@ -1817,7 +1849,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-16a';
+var APP_VER = '2026-12-17a';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
