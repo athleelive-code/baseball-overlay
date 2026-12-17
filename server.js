@@ -599,12 +599,14 @@ wss.on('connection', (ws, req) => {
     }
     if (d && d._chgcm) {
       const at = Number(d.at) || 0;
-      if (!lastChgCm || at >= lastChgCmAt) { lastChgCm = text; lastChgCmAt = at; }
+      if (lastChgCm && at < lastChgCmAt) { ws.send(lastChgCm); return; }   // 古い：配信画面に流さず、新しいほうを返す
+      lastChgCm = text; lastChgCmAt = at;
     }
     if (d && d._req === 'chgcm' && lastChgCm) ws.send(lastChgCm);
     if (d && d._evlogo) {
       // 場所・大きさだけの知らせには画像が入っていないので、前の画像を引きついで預かる
       const at = Number(d.at) || 0;
+      if (lastEvLogo && at < lastEvLogoAt) { ws.send(lastEvLogo); return; }   // 古い：配信画面に流さず、新しいほうを返す
       if (!lastEvLogo || at >= lastEvLogoAt) {
         let prevImg = '';
         try { prevImg = lastEvLogo ? (JSON.parse(lastEvLogo).img || '') : ''; } catch (e) {}

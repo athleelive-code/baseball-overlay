@@ -1191,6 +1191,19 @@ function connect(){
       // 登録してある選手が届いた（この試合のチームの分）
       if(d && d._teamchg && d.id && Array.isArray(d.items)){ TCHG[d.id] = d.items; subsPaint(); }
       if(d && d._teamapp && d.id && Array.isArray(d.players) && d.players.length) DUMMY_SEEN[d.id] = true;
+      // 大会ロゴ・CMのバナー：ほかの端末で登録した新しいものが届いたら、この端末もそれに合わせる（スマホとPCで同じにする）
+      if(d && d._evlogo && (Number(d.at) || 0) > (EV.at || 0)){
+        EV = {at:Number(d.at) || 0, img:d.img !== undefined ? (d.img || '') : EV.img, on:d.on !== false,
+              x:Number(d.x) || 0, y:Number(d.y) || 0, w:Number(d.w) || 12};
+        _evSentImg = EV.img;
+        try{ localStorage.setItem(EV_KEY, JSON.stringify(EV)); }catch(e2){}
+        evPaint();
+      }
+      if(d && d._chgcm && Array.isArray(d.list) && (Number(d.at) || 0) > (CM.at || 0)){
+        CM = {at:Number(d.at) || 0, list:d.list};
+        try{ localStorage.setItem(CM_KEY, JSON.stringify(CM)); }catch(e2){}
+        cmPaint();
+      }
       if(d && d._teamapp && d.id && Array.isArray(d.players)){
         ROSTER[d.id] = d.players;
         if(d.id === S.aid || d.id === S.hid){ if(syncDisp()){ commit(); paintShare(); } else broadcast(); }
@@ -2305,7 +2318,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17g';
+var APP_VER = '2026-12-17h';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
