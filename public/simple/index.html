@@ -2166,7 +2166,10 @@ var SUBBOX = document.querySelector('.subs-box');
 GRPS.concat([SUBBOX]).forEach(function(el){ var m = document.createComment('home'); el.parentNode.insertBefore(m, el); el._home = m; });
 function shareOn(){ return !!WIDE || !g('share').hidden; }
 function layout(){
-  var w = MQ3.matches ? 3 : MQ2.matches ? 2 : 0;
+  // スマホは横並びにしない。ブラウザの「PC版サイト」がオンだと、スマホでも幅がPCなみに見えてしまうので、
+  // 端末の画面そのものの大きさ（短い辺が600未満ならスマホ）でも確かめる
+  var big = Math.min(screen.width || 0, screen.height || 0) >= 600;
+  var w = !big ? 0 : MQ3.matches ? 3 : MQ2.matches ? 2 : 0;
   var tall = w === 2 && MQP.matches;   // 縦向きの2列
   var key = w + (tall ? 't' : '');
   if(key === LAYKEY) return;
@@ -2200,7 +2203,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17b';
+var APP_VER = '2026-12-17c';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
