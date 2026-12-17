@@ -89,6 +89,10 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .team .tg.on{color:#f5c518}
 .row .show.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .row .edit{flex:none;width:var(--tap);min-width:var(--tap);padding:0;font-size:1.1em;color:#8b949e}
+/* 塁の札（攻撃中）：1塁・2塁・3塁は色つき、いまの打者は「打席」 */
+.who .rbadge{flex:none;font-size:.7em;font-weight:900;line-height:1;padding:.3em .35em;border-radius:.3em;color:#111}
+.who .rbadge.b1{background:#3fdc6a}.who .rbadge.b2{background:#58a6ff}.who .rbadge.b3{background:#f0883e}
+.who .rbadge.bat{background:transparent;color:#f5c518;border:1px solid #f5c518}
 .lineup.off{background:#21262d;border-color:#30363d;color:#6e7681}
 .team .tn{font-size:1.15em;font-weight:800;line-height:1.2;word-break:break-all}
 
@@ -158,6 +162,7 @@ input:focus,textarea:focus{outline:none;border-color:#58a6ff}
 .grid button.taken small{color:#aab}
 .pfree-note{font-size:.78em;color:#7dff9a;margin:0 .2em}
 .pick{display:flex;align-items:center;gap:.5em;text-align:left;width:100%}
+.pick.on{border-color:#f5c518;background:#2a2410}
 .pick .tag{flex:none;font-size:.75em;color:#f5c518;min-width:2.6em}
 label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949e}
 .toast{position:fixed;left:50%;bottom:1.5em;transform:translateX(-50%);z-index:60;background:#30363d;
@@ -557,7 +562,7 @@ function paint(){
       '<button class="ord" data-ord="' + n + '"' + (p ? ' data-drag="' + p.id + '"' : '') + '>' + n + '</button>';
     if(p){
       h += '<button class="pos' + (p.pos ? '' : ' none') + '" data-pos="' + p.id + '">' + (p.pos ? POS_S[p.pos] : '守備') + '</button>' +
-        whoBtn(p) + showBtn(p);
+        whoBtn(p, runBadge(n)) + showBtn(p);
     } else {
       h += '<button class="pos none" data-ord="' + n + '">−</button>' +
         '<button class="who empty" data-ord="' + n + '">＋ 選手を選ぶ</button>' +
@@ -584,8 +589,40 @@ function paint(){
   autoDef();   // 入力のシートを閉じたあとなど、切りかえを待っていたら、ここで切りかえる
   g('b-sec').textContent = SEC ? '表示 ' + SEC + '秒' : '消すまで表示';
 }
-function whoBtn(p){
-  return '<button class="who" data-whohint="' + p.id + '"><span class="no">' + esc(p.num ? '#' + p.num : '') + '</span>' +
+// 塁の札：攻撃中のとき、塁にいる選手に「1塁」など、いまの打者に「打席」。押すと直せる
+function runBase(n){
+  if(!INFO.rw) return 0;
+  for(var b = 1; b <= 3; b++) if(Number(INFO.rw[b]) === n) return b;
+  return 0;
+}
+function runBadge(n){
+  if(!SIDE || SIDE !== atkSide() || !INFO.rw) return '';
+  var b = runBase(n), bat = INFO.bo && Number(INFO.bo[SIDE]) === n;
+  if(!b && !bat) return '';
+  // 名前のボタンの中に小さく入れる（名前が見えなくならないように）。名前のところを押すと直せる
+  return {n:n, html:'<span class="rbadge' + (b ? ' b' + b : ' bat') + '">' + (b ? b + '塁' : '打席') + '</span>'};
+}
+function runFixOpen(n){
+  n = Number(n) || 0;
+  var p = atOrder(n), b = runBase(n);
+  var h = '<h3>' + n + '番 ' + esc(p ? p.name || '' : '') + ' はどこ？</h3>' +
+    '<div class="note">かんたんスコアの見当がちがっていたら、ここで直してください。かんたんスコアの塁にも反映されます。</div>';
+  [[1,'1塁'],[2,'2塁'],[3,'3塁'],[0,'塁にいない（アウト・ホームインなど）']].forEach(function(o){
+    h += '<button class="pick' + (o[0] === b ? ' on' : '') + '" data-runset="' + n + ',' + o[0] + '"><span>' + o[1] + '</span></button>';
+  });
+  h += '<button data-close>やめる</button>';
+  sheet(h);
+}
+function runFixSet(v){
+  var a = String(v).split(','), n = Number(a[0]) || 0, b = Number(a[1]) || 0;
+  if(!ws || ws.readyState !== 1){ toast('つながっていません。少し待ってからもう一度どうぞ'); return; }
+  try{ ws.send(JSON.stringify({_runfix:true, team:SIDE, order:n, base:b})); }catch(e){}
+  closeSheet();
+  toast(n + '番を' + (b ? b + '塁' : '塁にいない') + 'にしました');
+}
+function whoBtn(p, badge){
+  return '<button class="who" ' + (badge ? 'data-runfix="' + badge.n + '" aria-label="塁を直す"' : 'data-whohint="' + p.id + '"') + '>' +
+    (badge ? badge.html : '') + '<span class="no">' + esc(p.num ? '#' + p.num : '') + '</span>' +
     '<span style="min-width:0"><span class="nm">' + esc(p.name || '（名前なし）') + '</span>' +
     (noSpace(p) ? '<span class="warn">⚠ 苗字と名前の間にスペースを</span>'
       : p.yomi ? '<span class="ym">' + esc(p.yomi) + '</span>' : '') + '</span></button>' +
@@ -1270,6 +1307,7 @@ function connect(){
       if(d.ltOn === false){ LU_ON = false; clearTimeout(LU_TIMER); DF_ON = false; clearTimeout(DF_TIMER); }
       sendBattery();
       INFO.bo = d.bo || null;
+      INFO.rw = d.rw || null;   // 塁にいる選手（攻撃中のチームの打順の番号）
       INFO.half = half; INFO.top = d.top !== false; INFO.ltOn = d.ltOn !== false; INFO.ltAtk = d.ltAtk !== false;
       var side = findSide();
       if(side !== SIDE){
@@ -1350,6 +1388,8 @@ document.addEventListener('click', function(ev){
   if((a = b.getAttribute('data-edel')) !== null) return delPlayer(a);
   if((a = b.getAttribute('data-show')) !== null) return showPlayer(a);
   if((a = b.getAttribute('data-showord')) !== null) return showOrder(a);
+  if((a = b.getAttribute('data-runfix')) !== null) return runFixOpen(a);
+  if((a = b.getAttribute('data-runset')) !== null) return runFixSet(a);
   if(b.hasAttribute('data-bulkok')) return bulkOk();
   if(b.hasAttribute('data-scanok')) return scanOk();
   if((a = b.getAttribute('data-kind')) !== null) return kindSet(a);
@@ -1571,6 +1611,7 @@ function chgRecord(){
 function subKind(r){
   if(r.pos === '1') return 'ピッチャー交代';
   if(SIDE !== atkSide()) return '守備交代';
+  if(runBase(r.n)) return '代走';   // 塁にいる選手と入れかわった
   if(INFO.bo && Number(INFO.bo[SIDE]) === r.n) return '代打';
   return '';
 }
@@ -1908,7 +1949,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17j';
+var APP_VER = '2026-12-17k';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

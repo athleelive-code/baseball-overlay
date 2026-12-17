@@ -714,7 +714,52 @@ function undo(){
   commit();
 }
 // 変更を確定する（描画・保存・送信）
-function commit(){ S.at = Date.now(); paint(); save(); broadcast(); }
+function commit(){ rwFix(); S.at = Date.now(); paint(); save(); broadcast(); }
+// ── 塁にいるのはだれか（攻撃中のチームの打順の番号。0＝わからない）──────────────
+// 四球・塁をなぞって進める・長押しで走者アウトは、はっきりわかるのでそのまま動かす。
+// 塁を押して出し入れしたときは見当で当てはめる（走者は追い越さない・増えた走者はいまの打者）。
+// 外れたら、チーム用アプリの打順の画面で、選手の塁の札を押して直せる
+var JUST_NEXT = false;    // 「次の打者」を押した直後（打者がまだ1球も見ていない）
+var LIMBO = [];           // 押して消した塁の走者（すぐ先の塁に置き直したら、同じ走者とみなす）
+function rwFix(){
+  if(!S.rw || typeof S.rw !== 'object') S.rw = {1:0, 2:0, 3:0};
+  [1, 2, 3].forEach(function(n){ S.rw[n] = S.r[n] ? (Number(S.rw[n]) || 0) : 0; });
+}
+// 塁に出た打者の打順の候補（いまの打者。「次の打者」を押した直後なら、1つ前の打者を先に）
+function batterCands(){
+  boFix();
+  var k = S.top ? 'away' : 'home', n = S.bo[k] || 1, prev = (n + 7) % 9 + 1;
+  return (JUST_NEXT && !S.b && !S.s) ? [prev, n] : [n, prev];
+}
+// 塁を押して出し入れしたとき
+function rwToggle(n){
+  rwFix();
+  if(!S.r[n]){                        // 消した
+    if(S.rw[n]) LIMBO.push({id:S.rw[n], base:n});
+    S.rw[n] = 0;
+    return;
+  }
+  // 置いた：前からいる走者は追い越さない。増えた1人は、消したばかりの走者（この塁より後ろにいた人）か、いまの打者
+  var list = [3, 2, 1].filter(function(b){ return b !== n && S.r[b]; }).map(function(b){ return {id:S.rw[b] || 0, rank:b}; });
+  var ids = list.map(function(x){ return x.id; }), add = 0, rank = n, li = -1;
+  LIMBO.forEach(function(x, i){ if(li < 0 && x.base < n && ids.indexOf(x.id) < 0) li = i; });
+  if(li >= 0){ add = LIMBO[li].id; rank = LIMBO[li].base; LIMBO.splice(li, 1); }
+  else { var bt = batterCands().filter(function(c){ return ids.indexOf(c) < 0; })[0]; if(bt){ add = bt; rank = 0; } }
+  list.push({id:add, rank:rank});
+  // 前の走者から順に、前の塁へ当てはめる
+  list.sort(function(x, y){ return y.rank - x.rank; });
+  [3, 2, 1].filter(function(b){ return S.r[b]; }).forEach(function(b, i){ S.rw[b] = list[i] ? list[i].id : 0; });
+}
+// 四球：打者が1塁へ。押し出された走者もそのまま進む（いまの打者は、まだ打順を進める前）
+function rwWalk(){
+  rwFix();
+  boFix();
+  var bt = S.bo[S.top ? 'away' : 'home'] || 1;
+  if(S.r[1] && S.r[2] && S.r[3]){ S.rw[3] = S.rw[2]; S.rw[2] = S.rw[1]; }
+  else if(S.r[1] && S.r[2]){ S.rw[3] = S.rw[2]; S.rw[2] = S.rw[1]; }
+  else if(S.r[1]){ S.rw[2] = S.rw[1]; }
+  S.rw[1] = bt;
+}
 
 // ── 得点 ───────────────────────────────────────────────────────────────
 function arrOf(team){ return team === 'away' ? S.asc : S.hsc; }
@@ -910,7 +955,7 @@ function nextBat(){
 // ── カウント ───────────────────────────────────────────────────────────
 function addB(){
   if(ended()) return;
-  push();
+  push(); JUST_NEXT = false;
   S.b++;
   if(S.b >= 4){ walk(); nextBat(); S.b = 0; S.s = 0; }
   commit();
@@ -920,6 +965,7 @@ function addB(){
 var walkedNow = false;
 function walk(){
   walkedNow = true;
+  rwWalk();
   if(S.r[1] && S.r[2] && S.r[3]){
     var arr = arrOf(S.top ? 'away' : 'home'), i = S.inn - 1;
     fill(arr, i);
@@ -932,7 +978,7 @@ function walk(){
 }
 function addS(){
   if(ended()) return;
-  push();
+  push(); JUST_NEXT = false;
   S.s++;
   if(S.s >= 3){ nextBat(); S.s = 0; S.b = 0; S.o++; if(S.o >= 3) half(); }
   commit();
@@ -954,6 +1000,7 @@ function dec(k){
 function half(manual){
   S.b = 0; S.s = 0; S.o = 0;
   S.r = {1:false,2:false,3:false};
+  S.rw = {1:0, 2:0, 3:0}; LIMBO = []; JUST_NEXT = false;
   if(checkHalfEnd()) return;
   if(S.top){ S.top = false; } else { S.top = true; S.inn++; }
   // 3アウトでのチェンジだけ印を進める。配信画面はこの印が進んだときだけ、チェンジの演出を出す
@@ -1115,6 +1162,7 @@ function broadcast(){
       inn:S.inn, top:S.top, maxInn:S.maxInn,
       b:S.b, s:S.s, o:S.o,
       r:{1:S.r[1], 2:S.r[2], 3:S.r[3]},
+      rw:{1:(S.rw && S.rw[1]) || 0, 2:(S.rw && S.rw[2]) || 0, 3:(S.rw && S.rw[3]) || 0},
       aab:S.aab, hnm:S.hnm, aid:S.aid || '', hid:S.hid || '', nameMode:S.nameMode === 'full' ? 'full' : 'sei',
       // チームの色（チーム用アプリで決めたもの。決めていなければ配信画面のいつもの色）
       awayColor:teamCol(S.aid), homeColor:teamCol(S.hid), awayPal:teamPal(S.aid), homePal:teamPal(S.hid),
@@ -1140,6 +1188,7 @@ function broadcast(){
 function adoptState(d){
   ['inn','top','maxInn','b','s','o','aab','hnm','ltPos','ltSize','ltLift','chgOn','chgSec','chgSeq','gameId','at'].forEach(function(k){ if(k in d) S[k] = d[k]; });
   if(d.r) S.r = {1:!!d.r[1], 2:!!d.r[2], 3:!!d.r[3]};
+  if(d.rw) S.rw = {1:Number(d.rw[1]) || 0, 2:Number(d.rw[2]) || 0, 3:Number(d.rw[3]) || 0};
   if(Array.isArray(d.asc)) S.asc = d.asc.slice();
   if(Array.isArray(d.hsc)) S.hsc = d.hsc.slice();
   if('aid' in d) S.aid = d.aid || '';
@@ -1191,6 +1240,16 @@ function connect(){
       // 登録してある選手が届いた（この試合のチームの分）
       if(d && d._teamchg && d.id && Array.isArray(d.items)){ TCHG[d.id] = d.items; subsPaint(); }
       if(d && d._teamapp && d.id && Array.isArray(d.players) && d.players.length) DUMMY_SEEN[d.id] = true;
+      // チーム用アプリで、塁にいる選手を直した（攻撃中のチームの分だけ）
+      if(d && d._runfix && (d.team === (S.top ? 'away' : 'home')) && !ended()){
+        var on = Number(d.order) || 0, tb = Number(d.base) || 0;
+        if(on >= 1 && on <= 9 && tb >= 0 && tb <= 3){
+          push(); rwFix();
+          [1, 2, 3].forEach(function(b){ if(S.rw[b] === on){ S.rw[b] = 0; S.r[b] = false; } });
+          if(tb){ S.r[tb] = true; S.rw[tb] = on; }
+          commit();
+        }
+      }
       // 大会ロゴ・CMのバナー：ほかの端末で登録した新しいものが届いたら、この端末もそれに合わせる（スマホとPCで同じにする）
       if(d && d._evlogo && (Number(d.at) || 0) > (EV.at || 0)){
         EV = {at:Number(d.at) || 0, img:d.img !== undefined ? (d.img || '') : EV.img, on:d.on !== false,
@@ -1375,6 +1434,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.zone'), function(z){
       z.classList.remove('pressing', 'drag-from'); holdZone = null;
       dragMoved = true;                 // このあと来る「押した」は無視する
       push();
+      rwFix(); S.rw[from] = 0;
       S.r[from] = false;
       S.o++;
       if(S.o >= 3) half();
@@ -1399,6 +1459,9 @@ document.addEventListener('pointerup', function(ev){
     return;
   }
   push();
+  rwFix();
+  if(to <= 3) S.rw[to] = S.rw[from];
+  S.rw[from] = 0;
   S.r[from] = false;
   var target;
   if(to === 4){ addRun(S.top ? 'away' : 'home', 1, true); target = g('home-run'); }
@@ -1420,7 +1483,7 @@ document.addEventListener('pointerdown', function(){ dragMoved = false; }, true)
 tap(g('home-run'), function(){ if(dragMoved){ dragMoved = false; return 'skip'; } addRun(S.top ? 'away' : 'home', 1); });
 Array.prototype.forEach.call(document.querySelectorAll('.zone'), function(z){
   var n = Number(z.getAttribute('data-base'));
-  tap(z, function(){ if(dragMoved){ dragMoved = false; return 'skip'; } push(); S.r[n] = !S.r[n]; commit(); });
+  tap(z, function(){ if(dragMoved){ dragMoved = false; return 'skip'; } push(); S.r[n] = !S.r[n]; rwToggle(n); commit(); });
 });
 
 tap(g('inn-dec'),  function(){ push(); S.inn = Math.max(1, S.inn - 1); commit(); });
@@ -1462,7 +1525,7 @@ tap(g('b-full'), function(){
   location.href = '/ctrl/';
 });
 
-tap(g('a-next'),   function(){ if(ended()) return; push(); nextBat(); S.b = 0; S.s = 0; commit(); });
+tap(g('a-next'),   function(){ if(ended()) return; push(); nextBat(); S.b = 0; S.s = 0; JUST_NEXT = true; LIMBO = []; commit(); });
 tap(g('a-change'), function(){ if(ended()) return; push(); half(true); commit(); });
 tap(g('ge-undo'),  unEnd);
 tap(g('tie-extra'), tieExtra);
@@ -2318,7 +2381,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17h';
+var APP_VER = '2026-12-17i';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
