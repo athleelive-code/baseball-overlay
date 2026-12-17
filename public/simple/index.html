@@ -635,7 +635,7 @@ body.wide.dense .mid{max-height:20em}
     <button id="lt-try">試しに出す（5秒）</button>
 
     <div class="sh" id="rec-sec">プレーの記録（YouTubeチャプター用）</div>
-    <div class="note">上の「⏺ 記録」を押すと、その場面を記録します。記録するのは、押したときより少し前の試合の様子（イニング・アウト・カウント・走者・得点）と時刻です。
+    <div class="note">配信開始をセットすると、イニングが入れかわるたびに「2回表」などのチャプターが自動で入ります。<br>好プレーなどは、上の「⏺ 記録」を押すと、その場面を記録します。記録するのは、押したときより少し前の試合の様子（イニング・アウト・カウント・走者・得点）と時刻です。
       配信開始の時刻をセットすると、配信の何分何秒かがわかります（あとからセット・直してもかまいません）。</div>
     <div class="srow2"><button id="rec-start">📡 いま配信開始</button><input id="rec-start-t" type="time" step="1" aria-label="配信開始の時刻"></div>
     <div class="note" id="rec-start-note"></div>
@@ -1702,9 +1702,24 @@ function recSnap(){
     bo:S.bo ? {away:S.bo.away || 1, home:S.bo.home || 1} : null};
 }
 function recHist(){
-  var now = Date.now();
-  HIST.push({t:now, snap:recSnap()});
+  var now = Date.now(), snap = recSnap(), last = HIST.length ? HIST[HIST.length - 1].snap : null;
+  HIST.push({t:now, snap:snap});
   while(HIST.length && HIST[0].t < now - 5 * 60 * 1000) HIST.shift();
+  recAutoInn(last, snap, now);
+}
+// 配信開始をセットしたあとは、イニングが入れかわるたびにチャプター（「2回表」など）を自動で入れる。
+// 1回表は、配信開始のあと最初に試合が動いたとき（カウント・アウト・走者・得点）に入れる
+function recAutoInn(last, snap, now){
+  var gm = recGame();
+  if(!gm.start || now < gm.start) return;
+  var label = snap.inn + '回' + (snap.top ? '表' : '裏');
+  var has = function(l){ return gm.list.some(function(r){ return r.auto && r.note === l; }); };
+  var changed = last && (last.inn !== snap.inn || last.top !== snap.top);
+  var moved = snap.inn === 1 && snap.top && (snap.b || snap.s || snap.o || snap.r[1] || snap.r[2] || snap.r[3] || snap.score.away);
+  if(!changed && !(moved && !has('1回表'))) return;
+  if(has(label)) return;     // 1つ戻す・やり直しで行き来しても、二重にしない
+  gm.list.push({id:now.toString(36) + 'i', at:now, press:now, off:0, note:label, auto:true, sit:snap, now:snap});
+  recSave();
 }
 // t の時点の様子（その時より前で、いちばん新しいもの）
 function recSnapAt(t){
@@ -1766,8 +1781,8 @@ function recPaint(){
     var clock = d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() + ':' + (d.getSeconds() < 10 ? '0' : '') + d.getSeconds();
     var x = r.sit, sc = x.away + ' ' + x.score.away + '-' + x.score.home + ' ' + x.home;
     return '<div class="recrow"><span class="rt">' + (sec !== null ? hms(sec) : '—') + '</span>' +
-      '<span class="rs">' + esc(recSit(x)) + '<small>' + esc(sc) + '　' + clock + '（' + r.off + '秒前）</small>' +
-      (r.note ? '<span class="memo">' + esc(r.note) + '</span>' : '') + '</span>' +
+      '<span class="rs">' + (r.auto ? '<b>' + esc(r.note) + '</b>（自動）' : esc(recSit(x))) + '<small>' + esc(sc) + '　' + clock + (r.auto ? '' : '（' + r.off + '秒前）') + '</small>' +
+      (r.note && !r.auto ? '<span class="memo">' + esc(r.note) + '</span>' : '') + '</span>' +
       '<span class="rb"><button data-recmv="' + r.id + ',-5" aria-label="5秒前へ">−5秒</button>' +
       '<button data-recmv="' + r.id + ',5" aria-label="5秒後へ">＋5秒</button>' +
       '<button data-recnote="' + r.id + '">✎ メモ</button>' +
