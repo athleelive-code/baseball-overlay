@@ -1830,7 +1830,7 @@ function pvPaint(){
   g('pv-tog').textContent = PV_ON ? '■ 隠す' : '▶ 名前のプレビューを見る';
   g('pv').classList.toggle('on', PV_ON);
   if(PV_ON){
-    if(!f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/overlay.html?simple=1&lt=1';
+    if(!f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/overlay.html?simple=1&lt=1&pr=220';
     pvFit();
   } else if(f.getAttribute('src')){
     f.removeAttribute('src'); f.src = 'about:blank';
@@ -1842,6 +1842,11 @@ g('pv-tog').onclick = function(){
   pvPaint();
 };
 window.addEventListener('resize', pvFit);
+// プレビューに名前が出ているあいだは「配信に出ている名前がここに映ります」を消す
+window.addEventListener('message', function(e){
+  if(e.origin !== location.origin || !e.data || typeof e.data._pvShown !== 'boolean') return;
+  var t = document.querySelector('#pvbox .pvempty'); if(t) t.style.visibility = e.data._pvShown ? 'hidden' : '';
+});
 pvPaint();
 
 connect();
@@ -1849,7 +1854,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17a';
+var APP_VER = '2026-12-17b';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

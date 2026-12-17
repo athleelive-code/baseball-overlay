@@ -587,7 +587,7 @@ body.has-ticker .ov-sub{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 /* プレビュー用（?lt=1）：選手名だけを、画面のまん中に出す */
 body.ltonly > *:not(#ov-ltw){display:none!important}
 body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.ltonly .ov-ltw.pos-bc{
-  left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);transform-origin:center center;transition:none}
+  left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%) scale(var(--pv-fit,1));transform-origin:center center;transition:none}
 /* ── 対戦表示：バッターの名前の上に、守っているチームのバッテリー（投手・捕手）を「VS」で出す ──
    守備側のチーム用アプリが、投手・捕手を入れた時点で黙って送っておく（_battery）。
    バッターの名前が出たときだけ、相手チームの分を一緒に出す */
@@ -2138,6 +2138,10 @@ function _btPaint(defTeam, swap){
 }
 function applyLowerThird(d){
   var el=g('ov-lt'); if(!el) return;
+  // 本物の選手名が出ているあいだは「試しに出す」で入れかえない。
+  // （設定で位置・大きさを変えると試しが自動で出るが、出ている名前にそのまま反映されるので試しは要らない。
+  //   入れかえると、試しが消えたときに本物の名前も消えてしまい、チーム用アプリの ■ とずれるため）
+  if(d.test && d.on && !d.local && _ltLast && !_ltLast.test && el.classList.contains('in')) return;
   if(d.on && !_ltAllowed(d)) return;
   _ltShownTeam = d.on ? (d.team||'') : '';
   _ltLast = (d.on && d.p) ? d : null;
@@ -2176,6 +2180,30 @@ function _ltArm(el, d){
   var sec=Number(d.sec)||0;
   if(sec>0) _ltTimer=setTimeout(function(){ _ltCurTeam=''; _btHide(); _ltOut(el); }, sec*1000);
 }
+// プレビュー（?lt=1）では、名前の札を枠（1100×300）いっぱいの大きさにする
+function _pvFit(){
+  if(!document.body.classList.contains('ltonly')) return;
+  var w=g('ov-ltw'); if(!w) return;
+  var ow=w.offsetWidth, oh=w.offsetHeight;
+  if(!ow || !oh) return;
+  // ?pr=200 … 右はしのこの幅（チーム用アプリの「■ 隠す」ボタンのところ）をあけて、その左に置く
+  var pr=Math.max(0, Math.min(600, Number((location.search.match(/[?&]pr=(\d+)/)||[])[1])||0));
+  var s=Math.min((window.innerWidth-40-pr)/ow, (window.innerHeight-24)/oh, 3);
+  w.style.setProperty('--pv-fit', Math.max(.3, s).toFixed(3));
+  w.style.left='calc(50% - '+(pr/2)+'px)';
+}
+window.addEventListener('resize', _pvFit);
+// プレビューでは、名前が出ているかどうかをチーム用アプリに知らせる（出ているあいだは「ここに映ります」を消すため）
+document.addEventListener('DOMContentLoaded', function(){
+  if(!document.body.classList.contains('ltonly') || window.parent === window) return;
+  var el=g('ov-lt'); if(!el || !window.MutationObserver) return;
+  var last=null;
+  new MutationObserver(function(){
+    var on=el.classList.contains('in');
+    if(on===last) return; last=on;
+    try{ window.parent.postMessage({_pvShown:on}, location.origin); }catch(e){}
+  }).observe(el, {attributes:true, attributeFilter:['class']});
+});
 // 中身を入れる（チーム名・打順・背番号・名前・ロゴ）
 function _ltFill(el, d){
   {
@@ -2215,6 +2243,7 @@ function _ltFill(el, d){
     var nm=g('lt-nm'); nm.style.fontSize='';
     for(var px=54; px>=30 && nm.scrollWidth>nm.clientWidth+1; px-=2){ nm.style.fontSize=px+'px'; }
   }
+  _pvFit(); setTimeout(_pvFit, 60);
 }
 // 選手名の位置・大きさ・高さ（かんたんスコアの設定。届かないときは、簡易版は右下・通常版は左下）。
 // 通常版は右下に打者の表示があるので、重ならないように左下のまま
