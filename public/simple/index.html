@@ -1172,6 +1172,7 @@ function connect(){
     cmSend();
     if(EV.at) evSend(true);
     try{ ws.send(JSON.stringify({_req:'teams'})); }catch(e){}
+    setTimeout(dummyCheck, 1500);
   };
   ws.onclose = function(){
     g('dot').className = 'dot off';
@@ -1189,6 +1190,7 @@ function connect(){
       // （閉じていたあいだに進んだスコアを、開き直したときに古い状態で戻さないため）
       // 登録してある選手が届いた（この試合のチームの分）
       if(d && d._teamchg && d.id && Array.isArray(d.items)){ TCHG[d.id] = d.items; subsPaint(); }
+      if(d && d._teamapp && d.id && Array.isArray(d.players) && d.players.length) DUMMY_SEEN[d.id] = true;
       if(d && d._teamapp && d.id && Array.isArray(d.players)){
         ROSTER[d.id] = d.players;
         if(d.id === S.aid || d.id === S.hid){ if(syncDisp()){ commit(); paintShare(); } else broadcast(); }
@@ -1680,6 +1682,22 @@ function dummySendPlayers(id, players){
     setTimeout(function(){ try{ w.close(); }catch(e){} }, 1500);
   };
 }
+// ダミーのチームの選手がサーバーにあるかを確かめ、なければ入れ直す。
+// （サーバーが新しい版に入れかわるときなどに、選手だけ消えることがあるため。つながるたびと、作った直後に確かめる）
+var DUMMY_SEEN = {};
+function dummyCheck(){
+  var list = REG.list.filter(function(t){ return t.dummy; });
+  if(!list.length || !ws || ws.readyState !== 1) return;
+  DUMMY_SEEN = {};
+  try{ ws.send(JSON.stringify({_req:'roster', ids:list.map(function(t){ return t.id; })})); }catch(e){ return; }
+  setTimeout(function(){
+    list.forEach(function(t, i){
+      if(DUMMY_SEEN[t.id] || !regById(t.id)) return;
+      var d = DUMMY_TEAMS.filter(function(x){ return x.name === t.name; })[0] || DUMMY_TEAMS[i % DUMMY_TEAMS.length];
+      dummySendPlayers(t.id, dummyPlayers(d.players));
+    });
+  }, 2500);
+}
 function dummyRemove(){
   var had = REG.list.some(function(t){ return t.dummy; });
   REG.list.forEach(function(t){ if(t.dummy){ if(S.aid === t.id) S.aid = ''; if(S.hid === t.id) S.hid = ''; } });
@@ -1699,6 +1717,7 @@ tap(g('reg-dummy'), function(){
   regChanged(); commit();
   // 参加チームの一覧がサーバーに届いてから、選手を預ける
   setTimeout(function(){ made.forEach(function(m){ dummySendPlayers(m.id, m.players); }); }, 800);
+  setTimeout(dummyCheck, 4000);   // 届いたかを確かめ、届いていなければ入れ直す
   toast('ダミーの2チームを作りました（「この試合のチーム」で選べます）');
 });
 tap(g('reg-dummy-del'), function(){
@@ -2286,7 +2305,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17f';
+var APP_VER = '2026-12-17g';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
