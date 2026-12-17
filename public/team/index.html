@@ -565,6 +565,7 @@ function paint(){
   g('b-lineup').innerHTML = '打順' + (LU_ON ? ' <small>配信中</small>' : '') + ' ›';
   g('b-def').innerHTML = '守備位置' + (DF_ON ? ' <small>配信中</small>' : '') + ' ›';
   if(typeof modePaint === 'function') modePaint();
+  pvSide();
   g('b-sec').textContent = SEC ? '表示 ' + SEC + '秒' : '消すまで表示';
 }
 function whoBtn(p){
@@ -1844,6 +1845,13 @@ g('pv-tog').onclick = function(){
   pvPaint();
 };
 window.addEventListener('resize', pvFit);
+// プレビューに、このアプリがどちらのチームかを知らせる（攻撃中は打者、守備中は自分のチームのバッテリーを映すため）
+function pvSide(){
+  var f = g('pvf');
+  if(!PV_ON || !f || !f.contentWindow) return;
+  try{ f.contentWindow.postMessage({_pvSide:SIDE || ''}, location.origin); }catch(e){}
+}
+g('pvf').addEventListener('load', function(){ setTimeout(pvSide, 200); setTimeout(pvSide, 1500); });
 // プレビューに名前が出ているあいだは「配信に出ている名前がここに映ります」を消す
 window.addEventListener('message', function(e){
   if(e.origin !== location.origin || !e.data || typeof e.data._pvShown !== 'boolean') return;
@@ -1856,7 +1864,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17d';
+var APP_VER = '2026-12-17e';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

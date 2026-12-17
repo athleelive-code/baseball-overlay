@@ -585,7 +585,24 @@ body.has-ticker .ov-sub{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px
 .ov-lu .lu-no:empty{display:inline-flex;visibility:hidden}
 .lu-no:empty,.df-p .no:empty{display:none}
 /* プレビュー用（?lt=1）：選手名だけを、画面のまん中に出す */
-body.ltonly > *:not(#ov-ltw){display:none!important}
+body.ltonly > *:not(#ov-ltw):not(#pv-bt){display:none!important}
+/* チーム用アプリのプレビュー：攻撃中は打者だけ（相手のバッテリーの VS は出さない）、守備中は自分のチームのバッテリー */
+body.ltonly.pv-atk .ov-bt{display:none!important}
+body.ltonly.pv-def #ov-ltw{display:none!important}
+.pv-bt{display:none}
+body.ltonly.pv-def .pv-bt{display:flex;position:fixed;left:calc(50% - var(--pv-pr,0px) / 2);top:50%;
+  transform:translate(-50%,-50%) scale(var(--pv-fit,1));transform-origin:center center;
+  flex-direction:column;gap:6px;min-width:460px;box-sizing:border-box;padding:14px 26px 16px 30px;
+  background:rgba(22,27,34,.92);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);color:#fff;
+  font-family:inherit;border-left:12px solid var(--pvb-col,#c8102e)}
+.pv-bt .pvb-hd{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;color:rgba(255,255,255,.75)}
+.pv-bt .pvb-hd b{font-size:15px;font-weight:900;color:#111;background:#f5c518;border-radius:4px;padding:1px 8px}
+.pv-bt .pvb-l{display:flex;align-items:baseline;gap:14px;white-space:nowrap}
+.pv-bt .pvb-tag{flex:none;font-size:22px;font-weight:900;color:var(--pvb-col,#c8102e);background:rgba(255,255,255,.92);border-radius:4px;padding:0 8px;line-height:1.35}
+.pv-bt .pvb-nm{font-size:46px;font-weight:900;line-height:1.1}
+.pv-bt .pvb-l.c .pvb-nm{font-size:38px;color:rgba(255,255,255,.88)}
+.pv-bt .pvb-no{font-size:26px;font-weight:800;color:rgba(255,255,255,.6)}
+.pv-bt .pvb-none{font-size:24px;font-weight:700;color:rgba(255,255,255,.7);line-height:1.5}
 body.ltonly .ov-ltw,body.ltonly .ov-ltw.pos-bl,body.ltonly .ov-ltw.pos-br,body.ltonly .ov-ltw.pos-bc{
   left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%) scale(var(--pv-fit,1));transform-origin:center center;transition:none}
 /* ── 対戦表示：バッターの名前の上に、守っているチームのバッテリー（投手・捕手）を「VS」で出す ──
@@ -970,6 +987,7 @@ if(/[?&]lt=1/.test(location.search)){
   <div class="sb-main"><span class="sb-nm" id="sb-nm"></span><span class="sb-ym" id="sb-ym"></span></div>
   <div class="sb-info" id="sb-info"></div>
 </div>
+<div class="pv-bt" id="pv-bt" aria-hidden="true"></div>
 <div class="ov-ltw" id="ov-ltw"><div class="ov-lt" id="ov-lt">
   <span class="lt-bar"></span><span class="lt-shine"></span>
   <!-- チームのロゴ（大きく。打順の札のうらから少しのぞく、すけた感じ）-->
@@ -1226,7 +1244,7 @@ function applyState(s){
   _ltState=s;
   // チームの色が変わったら、出ている選手名にもすぐ反映する
   if(_colChanged){ var _lt=g('ov-lt'); if(_ltLast && !_ltLast.local && _lt && _lt.classList.contains('in')) _ltFill(_lt, _ltLast); }   // 選手の名前・スタメンを出すときのチーム名・色に使う
-  _sbtPaint(); _langPaint();
+  _sbtPaint(); _langPaint(); _pvMode();
   _ordPaint(s);
   _applyLtLayout(s);
   applyCooling(s.cooling);
@@ -1912,7 +1930,7 @@ function applyBattery(d){
   _btByTeam[d.team]={p:d.p||null, c:d.c||null, tn:d.tn||''};
   // いまバッターが出ていて、その相手がこのチームなら、その場で差し替える
   if(_ltCurTeam && _ltCurTeam!==d.team) _btPaint(d.team, true);
-  _sbtPaint();
+  _sbtPaint(); _pvMode();
 }
 // ── 3アウトチェンジの演出（かんたんスコア）─────────────────────────────
 // CMの文（順に切りかわる）。ここを書きかえると、CMの文が変わる
@@ -2193,17 +2211,67 @@ function _pvFit(){
   w.style.left='calc(50% - '+(pr/2)+'px)';
 }
 window.addEventListener('resize', _pvFit);
-// プレビューでは、名前が出ているかどうかをチーム用アプリに知らせる（出ているあいだは「ここに映ります」を消すため）
+// プレビューでは、何か出ているかどうかをチーム用アプリに知らせる（出ているあいだは「ここに映ります」を消すため）
+var _pvLastShown=null;
+function _pvPost(){
+  if(!document.body.classList.contains('ltonly') || window.parent === window) return;
+  var on = document.body.classList.contains('pv-def') || g('ov-lt').classList.contains('in');
+  if(on===_pvLastShown) return; _pvLastShown=on;
+  try{ window.parent.postMessage({_pvShown:on}, location.origin); }catch(e){}
+}
 document.addEventListener('DOMContentLoaded', function(){
   if(!document.body.classList.contains('ltonly') || window.parent === window) return;
   var el=g('ov-lt'); if(!el || !window.MutationObserver) return;
-  var last=null;
-  new MutationObserver(function(){
-    var on=el.classList.contains('in');
-    if(on===last) return; last=on;
-    try{ window.parent.postMessage({_pvShown:on}, location.origin); }catch(e){}
-  }).observe(el, {attributes:true, attributeFilter:['class']});
+  new MutationObserver(_pvPost).observe(el, {attributes:true, attributeFilter:['class']});
 });
+// ── チーム用アプリのプレビュー：攻撃中は打者、守備中は自分のチームのバッテリー ──
+// どちらのチームのアプリかは、チーム用アプリが postMessage({_pvSide:'away'|'home'|''}) で知らせてくる
+var _pvSide='';
+function _pvEsc(v){ return String(v==null?'':v).replace(/[&<>"]/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]; }); }
+// そのチームのバッテリー（スコア表の横に出すものと同じ順で探す）
+function _btFor(def){
+  var s=_ltState;
+  var r = s && s.rbt && s.rbt[def];
+  var bt = (r && r.p) ? {p:r.p, c:r.c || null, tn:''} : (def ? _btView(_btByTeam[def]) : null);
+  var m = s && s.obt && s.obt[def];
+  if((!bt || !bt.p) && m && (m.pn || m.pm)) bt = {p:{name:m.pm||'', num:m.pn||''}, c:(m.cn||m.cm) ? {name:m.cm||'', num:m.cn||''} : null, tn:''};
+  return bt;
+}
+function _pvMode(){
+  var b=document.body;
+  if(!b.classList.contains('ltonly')) return;
+  var atk=_ltAtkSide();
+  var def = !!(_pvSide && atk && _pvSide!==atk);
+  b.classList.toggle('pv-atk', !!(_pvSide && atk && _pvSide===atk));
+  b.classList.toggle('pv-def', def);
+  var el=g('pv-bt');
+  if(def){
+    var bt=_btFor(_pvSide), t=_teamLook(_pvSide, bt && bt.tn), ja=_lang()==='ja';
+    el.style.setProperty('--pvb-col', t.col || '#c8102e');
+    var line=function(cls, tag, x){
+      if(!x || !(x.name || x.num)) return '';
+      return '<div class="pvb-l '+cls+'"><span class="pvb-tag">'+tag+'</span><span class="pvb-nm">'+_pvEsc(x.name || ('#'+x.num))+'</span>'+
+        (x.name && x.num ? '<span class="pvb-no">#'+_pvEsc(x.num)+'</span>' : '')+'</div>';
+    };
+    var body = bt && bt.p ? line('p', ja ? '投' : 'P', bt.p) + line('c', ja ? '捕' : 'C', bt.c)
+      : '<div class="pvb-none">バッテリーが入っていません<br>守備位置で投手・捕手を入れると、ここに出ます</div>';
+    el.innerHTML = '<div class="pvb-hd"><b>守備中</b>'+_pvEsc(t.name || '')+'のバッテリー</div>' + body;
+    // 枠いっぱいに
+    var pr=Math.max(0, Math.min(600, Number((location.search.match(/[?&]pr=(\d+)/)||[])[1])||0));
+    el.style.setProperty('--pv-pr', pr+'px');
+    var ow=el.offsetWidth, oh=el.offsetHeight;
+    if(ow && oh) el.style.setProperty('--pv-fit', Math.max(.3, Math.min((window.innerWidth-40-pr)/ow, (window.innerHeight-24)/oh, 3)).toFixed(3));
+  }
+  _pvPost();
+}
+if(/[?&]lt=1/.test(location.search)){
+  window.addEventListener('message', function(e){
+    if(e.origin !== location.origin || !e.data || typeof e.data._pvSide !== 'string') return;
+    if(e.data._pvSide === _pvSide) return;
+    _pvSide = e.data._pvSide; _pvMode();
+  });
+  window.addEventListener('resize', _pvMode);
+}
 // 中身を入れる（チーム名・打順・背番号・名前・ロゴ）
 function _ltFill(el, d){
   {
