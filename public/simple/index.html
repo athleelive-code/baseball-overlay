@@ -239,7 +239,7 @@ button:active{background:#30363d}
 .sbox{max-width:30em;margin:0 auto;background:#161b22;border:1px solid #30363d;border-radius:.6em;padding:.6em;
   display:flex;flex-direction:column;gap:var(--gap)}
 .sh{font-size:1.15em;font-weight:900;color:#fff;margin-top:.8em;padding-top:.6em;border-top:1px solid #30363d}
-.sh:first-child,.tqr+.sh{margin-top:0;padding-top:0;border-top:0}
+.sbox>.sh:first-child,.tqr+.sh{margin-top:0;padding-top:0;border-top:0}
 .note{font-size:.68em;color:#8b949e;line-height:1.5}
 .srow2{display:flex;align-items:center;gap:var(--gap)}
 .srow2 .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.65em;
@@ -342,10 +342,48 @@ button:active{background:#30363d}
   80% {transform:translateX(0);opacity:1}
   100%{transform:translateX(-60%);opacity:0}
 }
+
+/* ── PC・タブレット：横に並べる ─────────────────────────────────────────
+   スマホ（せまい画面）では、下の包みはどれも「無いのと同じ」で、今までどおり。
+   広い画面では body に wide を付けて、スコアの右に「選手・交代」「配信の演出」の列を出す。
+   ・横 1280px 以上（高さ 600px 以上）… 3列
+   ・横 760px 以上（高さ 600px 以上）… 2列（右の列に「選手・交代」と「配信の演出」を縦に重ねる）
+   列の中身は、設定の画面（⚙）にあるものをそのまま動かしているだけなので、どちらで押しても同じ */
+.cols,.col-score,.side,.grp{display:contents}
+.col-side{display:none}
+.tqr+.grp>.sh:first-child{margin-top:0;padding-top:0;border-top:0}
+body.wide{max-width:none;overflow:hidden;font-size:clamp(14px,min(1.6vw,2.3vh),30px)}
+body.wide.two{font-size:clamp(14px,min(2.2vw,2.3vh),30px)}
+body.wide .cols{display:grid;flex:1 1 auto;min-height:0;gap:var(--sep);
+  grid-template-columns:minmax(0,30em) minmax(0,1fr) minmax(0,1fr)}
+body.wide.two .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.wide .col-score{display:flex;flex-direction:column;gap:max(var(--gap),.3em);min-height:0;overflow-y:auto}
+body.wide .col-side{display:flex;flex-direction:column;gap:var(--gap);min-height:0;overflow-y:auto;
+  background:#161b22;border:1px solid #30363d;border-radius:.6em;padding:.6em}
+body.wide.two .side{display:flex;flex-direction:column;gap:var(--sep);min-height:0;overflow-y:auto}
+body.wide.two .col-side{flex:none;overflow:visible}
+body.wide .grp{display:flex;flex-direction:column;gap:var(--gap)}
+body.wide .colhd+.grp>.sh:first-child{margin-top:0;padding-top:0;border-top:0}
+.colhd{font-size:1.3em;font-weight:900;color:#fff;padding:.1em .1em .35em;border-bottom:3px solid #f5c518;margin-bottom:.2em}
+#col-show .colhd{border-bottom-color:#58a6ff}
+/* 交代（アップで撮る）は、広い画面では重ねて出さず、「選手・交代」の列にいつも出しておく */
+body.wide .bar #b-subs{display:none}
+body.wide .subs{display:none}
+body.wide .subs-box{width:auto;max-height:none;overflow:visible;border:1px solid #30363d;border-top:3px solid #e8620c;
+  border-radius:.6em;background:#0d1117;padding:.6em;flex:none}
+body.wide #subs-close{display:none}
+/* 縦長の列では、B・S・O と塁の枠が縦に伸びすぎないようにする（タブレット縦向きなど）。
+   縦向きの2列では、あいた下のところに「アップで撮る」を置く */
+body.wide .mid{max-height:24em}
+body.wide .col-score>.subs-box{margin-top:var(--sep)}
 </style>
 </head>
 <body>
 
+<!-- PC・タブレット（画面が広いとき）だけ、スコアの右に「選手・交代」「配信の演出」を並べる。
+     スマホでは包みが無いのと同じ（display:contents）で、今までどおりの1列 -->
+<div class="cols">
+<div class="col-score" id="col-score">
 <div class="bar">
   <span class="dot" id="dot"></span><span class="msg" id="wsmsg">接続中…</span>
   <span class="sp"></span>
@@ -440,6 +478,12 @@ button:active{background:#30363d}
   <button id="a-undo">1つ戻す</button>
   <button id="a-reset">試合リセット</button>
 </div>
+</div><!-- /col-score -->
+<div class="side">
+  <section class="col-side" id="col-players" aria-label="選手・交代"><div class="colhd">👥 選手・交代</div></section>
+  <section class="col-side" id="col-show" aria-label="配信の演出"><div class="colhd">🎬 配信の演出</div></section>
+</div>
+</div><!-- /cols -->
 
 
 <!-- URL と、チーム用アプリの QR コード -->
@@ -452,6 +496,7 @@ button:active{background:#30363d}
       <button id="tqr-close">QRを閉じる</button>
     </div>
 
+    <div class="grp" data-col="players" data-ord="1">
     <div class="sh">この試合のチーム</div>
     <div class="note">下の「大会の参加チーム」から選ぶと、チーム名が入り、そのチームのアプリで選手を画面に出せるようになります。</div>
     <label class="pick2"><span>先攻</span><select id="sel-away"></select></label>
@@ -461,6 +506,8 @@ button:active{background:#30363d}
       チームや選手は前もって入れておき、先攻・後攻が決まったらこのボタンを1回押すだけで大丈夫です。
       一覧で、もう片方に入っているチームを選んだときも、同じように入れ替わります。</div>
 
+    </div>
+    <div class="grp" data-col="players" data-ord="4">
     <div class="sh">配信に出す選手の名前</div>
     <div class="note">チームのアプリで「出す」を押したとき、配信画面に出る名前です。
       「苗字だけ」のときは、チームの人に「山田 太郎」のように苗字と名前の間にスペースを入れて登録してもらいます。</div>
@@ -469,6 +516,8 @@ button:active{background:#30363d}
       <button id="nm-full" data-nm="full">フルネーム</button>
     </div>
 
+    </div>
+    <div class="grp" data-col="show" data-ord="1">
     <div class="sh">選手名を配信に出す</div>
     <div class="note">チームのアプリから名前が出せるかどうかを、こちらで決められます。「出さない」にすると、いま出ている名前とスタメンもすぐ消えます。</div>
     <div class="nmode">
@@ -482,6 +531,8 @@ button:active{background:#30363d}
     <div class="note">「攻撃中のチームだけ」のときは、守っているチームのアプリからは名前が出せません。攻守が入れ替わると、出ていた名前は自動で消えます。</div>
     <button id="lt-hide">いま出ている名前を消す</button>
 
+    </div>
+    <div class="grp" data-col="show" data-ord="3">
     <div class="sh">3アウトチェンジのときの演出</div>
     <div class="note">3アウトでチェンジになったら（「チェンジ」ボタンで手で替えたときは出しません）、①スコア表を開いて終わった回の点を5秒光らせる ②開いたまま、右下（打者の名前の場所）に「NEXT UP」と次の3人を順に出す ③スコア表を開いたまま、ダイヤモンドの右にCMのバナー ④5秒おいて先頭バッターの名前、の順に進みます。
       次の打者の1球目（ボール・ストライク・アウト）を入れると、途中でもすぐ先頭バッターの表示に切りかわります。</div>
@@ -499,6 +550,8 @@ button:active{background:#30363d}
       <button id="cm-ath">＋ アスリーライブ（文字）</button>
     </div>
 
+    </div>
+    <div class="grp" data-col="show" data-ord="4">
     <div class="sh">大会ロゴ</div>
     <div class="note">大会のロゴを、配信画面の好きな場所に出しっぱなしにできます。場所はボタンで大まかに決めてから、「横」「縦」で細かく動かせます。動かすと配信画面もすぐ動きます。</div>
     <div class="evrow">
@@ -520,6 +573,8 @@ button:active{background:#30363d}
     <label class="evsl">大きさ<input type="range" id="ev-w" min="4" max="40" step="1"><span id="ev-wv"></span></label>
     <button id="ev-del">ロゴを消す</button>
 
+    </div>
+    <div class="grp" data-col="players" data-ord="2">
     <div class="sh">打席が変わったら自動で出す</div>
     <div class="note">ボタンを押すたびに「出さない → 打順だけ → 名前を自動」と切りかわります。「打順だけ」は「3番」のように打順だけ、「名前を自動」はチーム用アプリに登録した、その打順の選手の名前を出します（登録がない打順は打順だけ）。打順は、次の打者・三振・アウト・四球で進み、「1つ戻す」で戻ります。ずれたら −／＋ で直してください。
       一覧から選んだチームは、チーム用アプリの「配信での名前の出し方」と同じ設定で、どちらで切りかえても両方に反映されます。はじめは、選手が登録してあれば「名前を自動」、なければ「打順だけ」です。</div>
@@ -530,6 +585,8 @@ button:active{background:#30363d}
       <button id="oo-home">出さない</button>
       <button data-bo="home" data-d="-1" aria-label="打順を1つ戻す">−</button><span class="oob" id="bo-home">1番</span><button data-bo="home" data-d="1" aria-label="打順を1つ進める">＋</button></div>
 
+    </div>
+    <div class="grp" data-col="show" data-ord="6">
     <div class="sh">配信画面の言葉（英語・日本語）</div>
     <div class="note">スコア表の印（R・H・E、P・C）と、選手名・スタメン・守備位置の言葉を切りかえます。</div>
     <div class="nmode">
@@ -537,6 +594,8 @@ button:active{background:#30363d}
       <button id="btl-en" data-btl="en">英語</button>
     </div>
 
+    </div>
+    <div class="grp" data-col="players" data-ord="3">
     <div class="sh">登録していないチームのバッテリー</div>
     <div class="note">選手を登録していないチームが守っているあいだ、ここに入れた投手・捕手をスコア表に出します。背番号だけでも、名前だけでもかまいません。投手が交代したら書き換えてください。</div>
     <div class="btin"><span class="oot" id="obt-tn-away">先攻</span>
@@ -546,6 +605,8 @@ button:active{background:#30363d}
       <label>投 #<input id="obt-home-pn" inputmode="numeric" maxlength="3"></label><input id="obt-home-pm" placeholder="名前（なくてよい）" maxlength="10">
       <label>捕 #<input id="obt-home-cn" inputmode="numeric" maxlength="3"></label><input id="obt-home-cm" placeholder="名前（なくてよい）" maxlength="10"></div>
 
+    </div>
+    <div class="grp" data-col="show" data-ord="5">
     <div class="sh">チームの色とロゴ</div>
     <div class="note">チームの色とロゴは、各チームのチーム用アプリ（選手登録）のいちばん下の「チームの色とロゴ」で決めます。決めるとすぐ、スコア・選手名・スタメン表に出ます。下の「大会の参加チーム」の一覧にも小さく出ます。</div>
     <div class="nmode">
@@ -553,6 +614,8 @@ button:active{background:#30363d}
       <button id="logo-0" data-logoon="0">ロゴを出さない</button>
     </div>
 
+    </div>
+    <div class="grp" data-col="show" data-ord="2">
     <div class="sh">選手名の表示（配信画面）</div>
     <div class="note">チームのアプリで「出す」を押したときに出る、選手名の位置と大きさです。</div>
     <div class="ltset"><span>位置</span>
@@ -563,6 +626,7 @@ button:active{background:#30363d}
       <button data-lt="ltLift" data-v="0">下の端</button><button data-lt="ltLift" data-v="110">少し上</button><button data-lt="ltLift" data-v="240">もっと上</button></div>
     <button id="lt-try">試しに出す（5秒）</button>
 
+    </div>
     <div class="sh">大会の参加チーム</div>
     <div class="note">大会の前にチームを登録し、チームごとのURLを各チームのスタッフに送っておきます（LINEなど）。
       スタッフはそのURLで、選手・背番号を前もって入れておけます。登録は大会中ずっと残ります。</div>
@@ -938,6 +1002,7 @@ function popDot(dot){
   }catch(e){}
 }
 function paint(){
+  if(WIDE) try{ paintShare(); }catch(e){}
   if(SUBST) subsPaint();      // 攻守が替わったら、出さなかった交代のボタンを消す
   g('inn-num').textContent = S.inn;
   // 最終回・延長の目印
@@ -1103,7 +1168,7 @@ function adoptState(d){
   if(d.gameEnd) S.ge = {on:!!d.gameEnd.on, reason:d.gameEnd.reason || ''};
   if(d.xOn) S.xOn = Object.assign({}, d.xOn);
   save(); paint();
-  try{ if(!g('share').hidden) paintShare(); }catch(e){}
+  try{ if(shareOn()) paintShare(); }catch(e){}
 }
 function connect(){
   var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?simple=1';
@@ -1147,7 +1212,7 @@ function connect(){
       if(d && d._teams && Array.isArray(d.list) && (Number(d.at) || 0) > REG.at){
         REG = {at:Number(d.at) || 0, list:d.list};
         try{ localStorage.setItem(REG_KEY, JSON.stringify(REG)); }catch(e2){}
-        if(!g('share').hidden) paintShare();
+        if(shareOn()) paintShare();
         // チーム用アプリで色やロゴ・名前の出し方が変わったら、配信画面にもすぐ届ける
         if(syncDisp()){ commit(); paintShare(); } else broadcast();
         sendTeamCfg();
@@ -1554,6 +1619,7 @@ function paintShare(){
   });
   ['away','home'].forEach(function(side){
     var sel = g('sel-' + side), cur = side === 'away' ? S.aid : S.hid;
+    if(document.activeElement === sel) return;
     var h = '<option value="">（一覧から選ぶ）</option>';
     REG.list.forEach(function(t){
       h += '<option value="' + t.id + '"' + (t.id === cur ? ' selected' : '') + '>' + esc(t.name) + '</option>';
@@ -1784,10 +1850,10 @@ function subsPaint(){
   g('b-subs').innerHTML = SUB_ON ? '■ 交代を消す' : '📷 ' + (cur ? 'アップ' : '未撮影') + ' <b id="b-subs-n">' + (cur || L.length) + '</b>';
   g('b-subs').classList.toggle('on', SUB_ON);
   g('b-subs').classList.toggle('old', !SUB_ON && !cur);
-  if(g('subs').hidden) return;
+  if(g('subs').hidden && !WIDE) return;
   [0,5,8,12].forEach(function(v){ var b = g('subsec-' + v); if(b) b.classList.toggle('on', SUB_SEC === v); });
   g('subs-hide').hidden = !SUB_ON;
-  if(!L.length){ g('subs-list').innerHTML = '<div class="note">出していない交代はありません</div>'; if(!SUB_ON) g('subs').hidden = true; return; }
+  if(!L.length){ g('subs-list').innerHTML = '<div class="note">出していない交代はありません</div>'; if(!SUB_ON && !WIDE) g('subs').hidden = true; return; }
   g('subs-list').innerHTML = L.map(function(e, i){
     var tn = e.side === 'away' ? S.aab : S.hnm, h;
     var tg = '<span class="tg' + (e.kind === 'ピッチャー交代' ? ' pit' : '') + '">' + esc(e.kind) + '</span>';
@@ -1927,7 +1993,7 @@ function evPaint(){
   else pv.textContent = 'ロゴなし';
   g('ev-on-1').className = EV.on ? 'on' : '';
   g('ev-on-0').className = EV.on ? '' : 'on';
-  g('ev-x').value = EV.x; g('ev-y').value = EV.y; g('ev-w').value = EV.w;
+  [['ev-x','x'],['ev-y','y'],['ev-w','w']].forEach(function(a){ if(document.activeElement !== g(a[0])) g(a[0]).value = EV[a[1]]; });
   g('ev-xv').textContent = EV.x + '%'; g('ev-yv').textContent = EV.y + '%'; g('ev-wv').textContent = EV.w + '%';
   g('ev-del').hidden = !EV.img;
 }
@@ -2084,6 +2150,49 @@ if('serviceWorker' in navigator){
 }
 
 load();
+
+// ── PC・タブレット：横に並べる ───────────────────────────────────────
+// 広い画面では、設定（⚙）の中身のうち「選手・交代」「配信の演出」を右の列へ動かし、
+// 交代（アップで撮る）も「選手・交代」の列に置く。せまくなったら元の場所に戻す。
+// 中身そのものを動かすので、ボタンの働きは設定の画面とまったく同じ
+var WIDE = 0;   // 0＝スマホ（1列） / 2＝2列 / 3＝3列
+var MQ3 = window.matchMedia('(min-width:1280px) and (min-height:600px)');
+var MQ2 = window.matchMedia('(min-width:760px) and (min-height:600px)');
+var MQP = window.matchMedia('(orientation: portrait)');
+var LAYKEY = '0';
+var GRPS = Array.prototype.slice.call(document.querySelectorAll('.grp[data-col]'));
+var SUBBOX = document.querySelector('.subs-box');
+// 元の場所に目印を置いておく
+GRPS.concat([SUBBOX]).forEach(function(el){ var m = document.createComment('home'); el.parentNode.insertBefore(m, el); el._home = m; });
+function shareOn(){ return !!WIDE || !g('share').hidden; }
+function layout(){
+  var w = MQ3.matches ? 3 : MQ2.matches ? 2 : 0;
+  var tall = w === 2 && MQP.matches;   // 縦向きの2列
+  var key = w + (tall ? 't' : '');
+  if(key === LAYKEY) return;
+  LAYKEY = key;
+  var was = WIDE; WIDE = w;
+  document.body.classList.toggle('wide', !!w);
+  document.body.classList.toggle('two', w === 2);
+  if(w && !was){
+    g('share').hidden = true; g('subs').hidden = true;
+    ['players', 'show'].forEach(function(col){
+      GRPS.filter(function(el){ return el.getAttribute('data-col') === col; })
+        .sort(function(a, b){ return Number(a.getAttribute('data-ord')) - Number(b.getAttribute('data-ord')); })
+        .forEach(function(el){ g('col-' + col).appendChild(el); });
+    });
+  } else if(!w){
+    GRPS.concat([SUBBOX]).forEach(function(el){ el._home.parentNode.insertBefore(el, el._home.nextSibling); });
+  }
+  // 「アップで撮る」：ふだんは「選手・交代」の列のいちばん上。縦向きの2列ではスコアの下
+  if(w){
+    if(tall) g('col-score').appendChild(SUBBOX);
+    else g('col-players').insertBefore(SUBBOX, g('col-players').querySelector('.colhd').nextSibling);
+  }
+  paintShare(); subsPaint();
+}
+[MQ3, MQ2, MQP].forEach(function(m){ if(m.addEventListener) m.addEventListener('change', layout); else if(m.addListener) m.addListener(layout); });
+layout();
 paint();
 connect();
 wake();
@@ -2091,7 +2200,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17a';
+var APP_VER = '2026-12-17b';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
