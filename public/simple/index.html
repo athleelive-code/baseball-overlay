@@ -578,8 +578,8 @@ button:active{background:#30363d}
 
 <div class="subs" id="subs" hidden role="dialog" aria-modal="true" aria-labelledby="subs-t">
   <div class="subs-box">
-    <div class="subs-hd"><b id="subs-t">選手交代</b><button id="subs-close">✕ 閉じる</button></div>
-    <div class="note">カメラが選手をアップにしたところで「▶ 出す」を押してください。画面の下の中央に出ます。押したものは消えます。押さなくても、攻守が替わると消えます。</div>
+    <div class="subs-hd"><b id="subs-t">📷 アップで撮る</b><button id="subs-close">✕ 閉じる</button></div>
+    <div class="note">下の選手をアップで撮ってください。アップにしたところで「▶ 出す（撮影済み）」を押すと、画面の下の中央に名前が出て、このボタンは消えます。押さなくても、攻守が替わると消えます。</div>
     <div>
       <div class="note" style="margin-bottom:var(--gap)">出す時間</div>
       <div class="subsec">
@@ -1790,7 +1790,7 @@ function subsPaint(){
         '<div class="subi-n">' + esc(r.inn ? r.inn.name : '') + (r.inn && r.inn.num ? ' <small>#' + esc(r.inn.num) + '</small>' : '') +
         (r.out ? ' <small>← ' + esc(r.out.name) + '</small>' : '') + '</div>';
     }
-    return '<div class="subi">' + h + '<div class="subi-b"><button class="go" data-subgo="' + i + '">▶ 出す</button>' +
+    return '<div class="subi">' + h + '<div class="subi-b"><button class="go" data-subgo="' + i + '">▶ 出す（撮影済み）</button>' +
       '<button class="x" data-subx="' + i + '">出さない</button></div></div>';
   }).join('');
 }
