@@ -55,7 +55,7 @@ button:active{background:#30363d}
 .bar #b-subs{background:#e8620c;border-color:#ffb27a;color:#fff}
 .bar #b-subs[hidden]{display:none}
 /* 選手交代：チーム用アプリで交代すると、ここに「出す」ボタンが並ぶ。
-   押したら出し終わりとして消える。押さなくても、攻守が替わったら消える */
+   押したら撮影済みとして消える。未撮影のものは、攻守が替わっても目立たない色で残る */
 .subs{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.78);display:flex;align-items:flex-end;justify-content:center}
 .subs[hidden]{display:none}
 .subs-box{width:min(34em,100%);max-height:90%;overflow:auto;background:#161b22;border-top:3px solid #e8620c;border-radius:.9em .9em 0 0;
@@ -73,6 +73,11 @@ button:active{background:#30363d}
 .subi-b button{min-height:calc(var(--tap) * 1.2);font-weight:900}
 .subi-b .go{font-size:1.15em;background:#1f6feb;border-color:#58a6ff;color:#fff}
 .subi-b .x{font-size:.85em;color:#8b949e}
+.subi.old{opacity:.6;border-style:dashed}
+.subi.old .subi-t .tg{background:#30363d;color:#c9d1d9}
+.subi.old .go{background:#21262d;border-color:#30363d;color:#c9d1d9}
+.subi-old{font-size:.8em;color:#8b949e;font-weight:700}
+.bar #b-subs.old{background:#21262d;border-color:#30363d;color:#c9d1d9}
 .subsec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
 .subsec button{min-height:var(--tap);font-weight:800}
 .subsec button.on{background:#f5c518;border-color:#f5c518;color:#111}
@@ -579,7 +584,7 @@ button:active{background:#30363d}
 <div class="subs" id="subs" hidden role="dialog" aria-modal="true" aria-labelledby="subs-t">
   <div class="subs-box">
     <div class="subs-hd"><b id="subs-t">📷 アップで撮る</b><button id="subs-close">✕ 閉じる</button></div>
-    <div class="note">下の選手をアップで撮ってください。アップにしたところで「▶ 出す（撮影済み）」を押すと、画面の下の中央に名前が出て、このボタンは消えます。押さなくても、攻守が替わると消えます。</div>
+    <div class="note">下の選手をアップで撮ってください。アップにしたところで「▶ 出す（撮影済み）」を押すと、画面の下の中央に名前が出て、このボタンは消えます。未撮影のものは、攻守が替わっても目立たない色で残ります。</div>
     <div>
       <div class="note" style="margin-bottom:var(--gap)">出す時間</div>
       <div class="subsec">
@@ -1719,7 +1724,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-bo]'), function(b)
 
 // ── 選手交代のテロップ（チーム用アプリで交代すると、ここに「出す」ボタンが出る）──
 // 出すタイミング（カメラが選手をアップにしたとき）は配信する人が決める。
-// 押したら出し終わりとして消す。押さなくても、攻守が替わったら消す
+// 押したら撮影済みとして消す。未撮影のものは、攻守が替わっても目立たない色で残す
 var TCHG = {};                      // チームの印 → 交代の記録
 var SUBST = null;
 SUBST = {seen:{}, done:{}};     // seen：はじめて届いたときの「回・表裏」／done：出し終わった
@@ -1742,13 +1747,15 @@ function subsList(){
     items.forEach(function(r){
       if(!r || !r.id) return;
       if(!SUBST.seen[r.id]){ SUBST.seen[r.id] = hk; dirty = true; }
-      if(SUBST.seen[r.id] !== hk || SUBST.done[r.id]) return;
-      // アップは1人ずつなので、守備位置の変更も1人ずつのボタンにする
-      out.push({side:k, tid:id, kind:r.kind || (r.k === 'pos' ? '守備位置の変更' : '選手交代'), ids:[r.id], r:r});
+      if(SUBST.done[r.id]) return;
+      // アップは1人ずつなので、守備位置の変更も1人ずつのボタンにする。
+      // 攻守が替わっても撮っていないものは残す（前の回のものは目立たせない）
+      out.push({side:k, tid:id, kind:r.kind || (r.k === 'pos' ? '守備位置の変更' : '選手交代'), ids:[r.id], r:r, old:SUBST.seen[r.id] !== hk});
     });
   });
   if(dirty) subsSave();
-  return out;
+  // いまの回のものを上に
+  return out.filter(function(e){ return !e.old; }).concat(out.filter(function(e){ return e.old; }));
 }
 function rosterBy(tid, pid){
   var list = ROSTER[tid] || [], hit = null;
@@ -1771,8 +1778,10 @@ function subsPaint(){
   var L = subsList();
   // 出しているあいだは、上の段のボタンが「■ 交代を消す」になる
   g('b-subs').hidden = !L.length && !SUB_ON;
-  g('b-subs').innerHTML = SUB_ON ? '■ 交代を消す' : '🔁 交代 <b id="b-subs-n">' + L.length + '</b>';
+  var cur = L.filter(function(e){ return !e.old; }).length;
+  g('b-subs').innerHTML = SUB_ON ? '■ 交代を消す' : '📷 ' + (cur ? 'アップ' : '未撮影') + ' <b id="b-subs-n">' + (cur || L.length) + '</b>';
   g('b-subs').classList.toggle('on', SUB_ON);
+  g('b-subs').classList.toggle('old', !SUB_ON && !cur);
   if(g('subs').hidden) return;
   [0,5,8,12].forEach(function(v){ var b = g('subsec-' + v); if(b) b.classList.toggle('on', SUB_SEC === v); });
   g('subs-hide').hidden = !SUB_ON;
@@ -1790,7 +1799,7 @@ function subsPaint(){
         '<div class="subi-n">' + esc(r.inn ? r.inn.name : '') + (r.inn && r.inn.num ? ' <small>#' + esc(r.inn.num) + '</small>' : '') +
         (r.out ? ' <small>← ' + esc(r.out.name) + '</small>' : '') + '</div>';
     }
-    return '<div class="subi">' + h + '<div class="subi-b"><button class="go" data-subgo="' + i + '">▶ 出す（撮影済み）</button>' +
+    return '<div class="subi' + (e.old ? ' old' : '') + '">' + (e.old ? '<div class="subi-old">前の回・未撮影</div>' : '') + h + '<div class="subi-b"><button class="go" data-subgo="' + i + '">▶ 出す（撮影済み）</button>' +
       '<button class="x" data-subx="' + i + '">出さない</button></div></div>';
   }).join('');
 }

@@ -2265,8 +2265,7 @@ function applySubTel(d){
     add('', d.gr ? (en ? 'Gr.'+d.gr : d.gr+'年') : '');
     add('', pn(d.tag==='守備位置の変更' ? d.to : d.pos));
   }
-  // 打者の名前を下の中央に出しているときは、重ならないように引っこめる
-  var w=g('ov-ltw'); if(w && w.classList.contains('pos-bc') && _ltShownTeam) applyLowerThird({on:false});
+  // 打者の名前（右下）は、そのまま出しておく
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   var sec=Number(d.sec)||0;
   if(sec>0) _subTimer=setTimeout(function(){ el.classList.remove('on'); _subTimer=null; }, sec*1000);
