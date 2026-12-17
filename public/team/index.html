@@ -280,10 +280,11 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 .mlog .none{font-size:.8em;color:#6e7681;margin-top:.4em}
 /* 画面を開いているときは、お知らせを下の大きいボタンに重ねない */
 .mode:not([hidden]) ~ .toast{bottom:calc(var(--tap) * 1.25 + 2.2em + env(safe-area-inset-bottom))}
-/* プレビューを出しているときは「隠す」をプレビューの右下に重ねる（打順1〜9をなるべく1画面に入れるため）*/
+/* プレビューを出しているときは、隠すボタンを小さな × にしてプレビューの右上に重ねる（打順1〜9をなるべく1画面に入れるため）。
+   押すところの決まりで 48px 四方は守る */
 .pv{position:sticky}
-.pv.on #pv-tog{position:absolute;right:.35em;bottom:calc(var(--gap) + .35em);width:auto;margin:0;padding:0 .9em;
-  background:rgba(13,17,23,.85);border-color:#6e7681}
+.pv.on #pv-tog{position:absolute;right:.3em;top:calc(var(--gap) + .3em);width:var(--tap);height:var(--tap);min-width:48px;min-height:48px;
+  margin:0;padding:0;font-size:1.2em;line-height:1;background:rgba(13,17,23,.55);border-color:rgba(110,118,129,.6);color:#c9d1d9}
 </style>
 <body>
 <!-- はじめて開いたときの同意（同意するまでほかは使えない）-->
@@ -1827,10 +1828,11 @@ function pvFit(){
 function pvPaint(){
   var box = g('pvbox'), f = g('pvf');
   box.hidden = !PV_ON;
-  g('pv-tog').textContent = PV_ON ? '■ 隠す' : '▶ 名前のプレビューを見る';
+  g('pv-tog').textContent = PV_ON ? '×' : '▶ 名前のプレビューを見る';
+  g('pv-tog').setAttribute('aria-label', PV_ON ? 'プレビューを隠す' : '名前のプレビューを見る');
   g('pv').classList.toggle('on', PV_ON);
   if(PV_ON){
-    if(!f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/overlay.html?simple=1&lt=1&pr=220';
+    if(!f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/overlay.html?simple=1&lt=1&pr=200';
     pvFit();
   } else if(f.getAttribute('src')){
     f.removeAttribute('src'); f.src = 'about:blank';
@@ -1854,7 +1856,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17b';
+var APP_VER = '2026-12-17c';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
