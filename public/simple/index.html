@@ -76,6 +76,8 @@ button:active{background:#30363d}
 .subi.old{opacity:.6;border-style:dashed}
 .subi.old .subi-t .tg{background:#30363d;color:#c9d1d9}
 .subi.old .go{background:#21262d;border-color:#30363d;color:#c9d1d9}
+.subi-at{font-size:1.6em;font-weight:900;line-height:1.2;color:#ffd27a}
+.subi.old .subi-at{color:#c9d1d9}
 .subi-old{font-size:.8em;color:#8b949e;font-weight:700}
 .bar #b-subs.old{background:#21262d;border-color:#30363d;color:#c9d1d9}
 .subsec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
@@ -1790,6 +1792,10 @@ function subsPaint(){
     var tn = e.side === 'away' ? S.aab : S.hnm, h;
     var tg = '<span class="tg' + (e.kind === 'ピッチャー交代' ? ' pit' : '') + '">' + esc(e.kind) + '</span>';
     var r = e.r;
+    // いちばん上に大きく「どこを撮るか」
+    var at = e.kind === '代打' ? 'バッターボックス' : e.kind === '代走' ? 'ランナー（塁上）'
+           : (r.k === 'pos' ? POS_LS[r.to] : POS_LS[r.pos]) || 'ベンチ前';
+    var atH = '<div class="subi-at">📷 ' + esc(at) + '</div>';
     if(r.k === 'pos'){
       h = '<div class="subi-t">' + tg + esc(tn) + '</div>' +
         '<div class="subi-n">' + esc(r.who ? r.who.name : '') + (r.who && r.who.num ? ' <small>#' + esc(r.who.num) + '</small>' : '') +
@@ -1799,7 +1805,7 @@ function subsPaint(){
         '<div class="subi-n">' + esc(r.inn ? r.inn.name : '') + (r.inn && r.inn.num ? ' <small>#' + esc(r.inn.num) + '</small>' : '') +
         (r.out ? ' <small>← ' + esc(r.out.name) + '</small>' : '') + '</div>';
     }
-    return '<div class="subi' + (e.old ? ' old' : '') + '">' + (e.old ? '<div class="subi-old">前の回・未撮影</div>' : '') + h + '<div class="subi-b"><button class="go" data-subgo="' + i + '">▶ 出す（撮影済み）</button>' +
+    return '<div class="subi' + (e.old ? ' old' : '') + '">' + (e.old ? '<div class="subi-old">前の回・未撮影</div>' : '') + atH + h + '<div class="subi-b"><button class="go" data-subgo="' + i + '">▶ 出す（撮影済み）</button>' +
       '<button class="x" data-subx="' + i + '">出さない</button></div></div>';
   }).join('');
 }
