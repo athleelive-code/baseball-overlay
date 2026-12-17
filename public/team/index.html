@@ -209,6 +209,8 @@ label.f{display:flex;flex-direction:column;gap:.3em;font-size:.75em;color:#8b949
 .list,.list *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .row .grip{flex:none;width:2.6em;padding:0;font-size:1.15em;color:#6e7681}
 .row.hold{outline:2px solid #3fdc6a;outline-offset:2px;border-radius:.5em}
+/* いま配信に出ている打者の行を、左はしの打順から右はしの ■ まで黄色でぐるっと囲む */
+.row.live{outline:3px solid #f5c518;outline-offset:3px;border-radius:.5em;box-shadow:0 0 .8em rgba(245,197,24,.35)}
 .row.holding .ord,.row.holding .grip{background:#1d3b25}
 .row.dragging{opacity:.85;position:relative;z-index:4;box-shadow:0 .3em 1em rgba(0,0,0,.6);pointer-events:none}
 .row.drop{outline:2px solid #f5c518;outline-offset:2px;border-radius:.5em}
@@ -538,7 +540,8 @@ function paint(){
   var h = '';
   for(var n = 1; n <= 9; n++){
     var p = atOrder(n);
-    h += '<div class="row" data-slot="' + n + '">' +
+    var live = LT_ON && (LT_ON === 'o' + n || (p && LT_ON === p.id));   // いま配信に出ている打者
+    h += '<div class="row' + (live ? ' live' : '') + '" data-slot="' + n + '">' +
       '<button class="ord" data-ord="' + n + '"' + (p ? ' data-drag="' + p.id + '"' : '') + '>' + n + '</button>';
     if(p){
       h += '<button class="pos' + (p.pos ? '' : ' none') + '" data-pos="' + p.id + '">' + (p.pos ? POS_S[p.pos] : '守備') + '</button>' +
@@ -554,7 +557,7 @@ function paint(){
 
   var bench = T.players.filter(function(p){ return !p.order; }).sort(numSort);
   g('bench').innerHTML = bench.map(function(p){
-    return '<div class="row" data-slot="0">' +
+    return '<div class="row' + (LT_ON === p.id ? ' live' : '') + '" data-slot="0">' +
       '<button class="grip" data-drag="' + p.id + '" aria-label="動かす">≡</button>' +
       '<button class="pos' + (p.pos ? '' : ' none') + '" data-pos="' + p.id + '">' + (p.pos ? POS_S[p.pos] : '−') + '</button>' +
       whoBtn(p) + showBtn(p) + '</div>';
@@ -1887,7 +1890,7 @@ connect();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17f';
+var APP_VER = '2026-12-17g';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
