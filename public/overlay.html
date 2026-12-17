@@ -477,6 +477,32 @@ body.chgcm .chg-ath img{animation:chgLogo .7s .25s cubic-bezier(.2,1.3,.4,1) bot
 .ov-ltw.pos-bl{right:auto;left:20px;transform-origin:left bottom}
 .ov-ltw.pos-bc{right:auto;left:50%;transform:translateX(-50%) scale(var(--lt-size,1));transform-origin:center bottom}
 body.has-ticker .ov-ltw{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px))}
+/* ── 選手交代の表示（画面の下の中央）── */
+.ov-sub{position:fixed;z-index:46;left:50%;bottom:calc(24px + var(--lt-lift,0px));min-width:820px;max-width:calc((100vw - 40px) / var(--lt-size,1));
+  box-sizing:border-box;transform:translateX(-50%) translateY(20px) scale(var(--lt-size,1));transform-origin:center bottom;
+  background:rgba(12,16,30,.92);border-radius:12px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.4);
+  border-top:6px solid var(--lt-col,#c8102e);visibility:hidden;opacity:0;
+  transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1),visibility 0s .4s}
+.ov-sub.on{visibility:visible;opacity:1;transform:translateX(-50%) scale(var(--lt-size,1));transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1),visibility 0s}
+body.has-ticker .ov-sub{bottom:calc(128px*var(--tk,1) + 12px + var(--lt-lift,0px))}
+.sb-blg{position:absolute;z-index:0;right:-20px;top:50%;width:230px;height:230px;object-fit:contain;transform:translateY(-50%) rotate(-8deg);opacity:.2}
+.sb-blg:not([src]){display:none}
+.sb-top,.sb-main,.sb-info{position:relative;z-index:1}
+.sb-top{display:flex;align-items:center;gap:16px;padding:14px 30px 0 22px;white-space:nowrap;font-size:30px;font-weight:700;color:#fff}
+.sb-tag{font-size:28px;font-weight:900;line-height:1;color:#111;background:#f5c518;border-radius:6px;padding:8px 13px 7px;letter-spacing:1px}
+.sb-tag.pit{background:#ff5a5f;color:#fff}
+.sb-tag.pos{background:var(--lt-col,#c8102e);color:var(--lt-ink,#fff)}
+.sb-out{color:rgba(255,255,255,.7);font-weight:500}
+.sb-out:empty{display:none}
+.sb-main{display:flex;align-items:baseline;gap:22px;padding:6px 30px 0 22px;white-space:nowrap}
+.sb-nm{font-size:76px;font-weight:700;color:#fff;line-height:1.15;letter-spacing:2px}
+.sb-ym{font-size:28px;color:rgba(255,255,255,.75);font-weight:500}
+.sb-ym:empty{display:none}
+.sb-info{display:flex;align-items:center;gap:0;padding:6px 30px 16px 22px;font-size:28px;color:#fff;white-space:nowrap;
+  box-shadow:inset 0 3px 0 var(--lt-sub,transparent)}
+.sb-info span+span::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 16px 6px;background:var(--lt-acc,var(--lt-col,#c8102e))}
+.sb-info small{font-size:.75em;color:var(--lt-acc,#f5c518);margin-right:8px;font-weight:700}
+.sb-info:empty{display:none}
 .ov-lt{position:relative;display:flex;align-items:center;gap:18px;height:112px;box-sizing:border-box;
   min-width:600px;max-width:calc((100vw - 40px) / var(--lt-size,1));
   background:rgba(12,16,30,.86);border-radius:10px;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.35);
@@ -937,6 +963,13 @@ if(/[?&]lt=1/.test(location.search)){
 <!-- チーム用アプリ（/team/）から出す選手の名前（左下）-->
 <!-- 大会ロゴ（かんたんスコアで登録。好きな場所に出しっぱなし）-->
 <img class="ov-evlogo" id="ov-evlogo" alt="">
+<!-- 選手交代（カメラが選手をアップにしたとき、かんたんスコアの「▶ 出す」で。画面の下の中央）-->
+<div class="ov-sub" id="ov-sub">
+  <img class="sb-blg" id="sb-logo" alt="">
+  <div class="sb-top"><span class="sb-tag" id="sb-tag"></span><span class="sb-what" id="sb-what"></span><span class="sb-out" id="sb-out"></span></div>
+  <div class="sb-main"><span class="sb-nm" id="sb-nm"></span><span class="sb-ym" id="sb-ym"></span></div>
+  <div class="sb-info" id="sb-info"></div>
+</div>
 <div class="ov-ltw" id="ov-ltw"><div class="ov-lt" id="ov-lt">
   <span class="lt-bar"></span><span class="lt-shine"></span>
   <!-- チームのロゴ（大きく。打順の札のうらから少しのぞく、すけた感じ）-->
@@ -2196,10 +2229,48 @@ function _applyLtLayout(s){
   var lift=Math.max(0, Math.min(600, Number(s.ltLift)||0));
   w.style.setProperty('--lt-size', size);
   w.style.setProperty('--lt-lift', lift+'px');
+  var sb=g('ov-sub'); if(sb){ sb.style.setProperty('--lt-size', size); sb.style.setProperty('--lt-lift', lift+'px'); }
 }
 // 守備位置の置き場所（球場の絵の中の位置。左上が 0,0、幅772・高さ520）
 var _DF_XY={'1':[386,405],'2':[386,515],'3':[575,330],'4':[490,222],'5':[197,330],'6':[282,222],'7':[150,120],'8':[386,58],'9':[622,120]};
 var _dfTimer=null;
+// ── 選手交代の表示 ──
+// だれからの交代か・変わった内容／アップになっている選手の名前／登録の情報（背番号・学年・守備位置）
+var _subTimer=null;
+var _POS_K={'1':'ピッチャー','2':'キャッチャー','3':'ファースト','4':'セカンド','5':'サード','6':'ショート','7':'レフト','8':'センター','9':'ライト','DH':'指名打者'};
+var _SUB_TAG_E={'代打':'PINCH HITTER','代走':'PINCH RUNNER','守備交代':'SUBSTITUTION','ピッチャー交代':'PITCHING CHANGE','選手交代':'SUBSTITUTION','守備位置の変更':'POSITION CHANGE'};
+function applySubTel(d){
+  var el=g('ov-sub'); if(!el) return;
+  if(_subTimer){ clearTimeout(_subTimer); _subTimer=null; }
+  if(!d || !d.on){ el.classList.remove('on'); return; }
+  if(_ltState && _ltState.ltOn===false) return;
+  var en=_lang()==='en', t=_teamLook(d.team, d.tn), pn=function(k){ return k ? (en ? _POS_LE[k] : _POS_K[k]) || '' : ''; };
+  _setPal(el, t);
+  var lg=g('sb-logo'); if(t.logo) lg.src=t.logo; else lg.removeAttribute('src');
+  var tg=g('sb-tag'); tg.textContent = en ? (_SUB_TAG_E[d.tag]||'SUBSTITUTION') : (d.tag||'選手交代');
+  tg.className='sb-tag'+(d.tag==='ピッチャー交代' ? ' pit' : d.tag==='守備位置の変更' ? ' pos' : '');
+  var what;
+  if(d.tag==='守備位置の変更') what = t.name+'　'+(pn(d.from)||'—')+' → '+(pn(d.to)||'—');
+  else what = t.name+'　'+(d.n ? (en ? _ordE(d.n) : d.n+'番') : '')+(d.pos ? ' '+pn(d.pos) : '');
+  set('sb-what', what);
+  set('sb-out', d.out ? (en ? 'for '+d.out : d.out+' に代わって') : '');
+  set('sb-nm', d.name || (d.n ? (en ? _ordE(d.n)+' BATTER' : d.n+'番') : ''));
+  set('sb-ym', d.yomi || '');
+  var info=g('sb-info'); info.innerHTML='';
+  var add=function(lab, val){ if(!val) return; var sp=document.createElement('span');
+    if(lab){ var sm=document.createElement('small'); sm.textContent=lab; sp.appendChild(sm); }
+    sp.appendChild(document.createTextNode(val)); info.appendChild(sp); };
+  if(d.name){
+    add(en ? 'NO.' : '背番号', d.num||'');
+    add('', d.gr ? (en ? 'Gr.'+d.gr : d.gr+'年') : '');
+    add('', pn(d.tag==='守備位置の変更' ? d.to : d.pos));
+  }
+  // 打者の名前を下の中央に出しているときは、重ならないように引っこめる
+  var w=g('ov-ltw'); if(w && w.classList.contains('pos-bc') && _ltShownTeam) applyLowerThird({on:false});
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  var sec=Number(d.sec)||0;
+  if(sec>0) _subTimer=setTimeout(function(){ el.classList.remove('on'); _subTimer=null; }, sec*1000);
+}
 function applyDefense(d){
   var el=g('ov-df'); if(!el) return;
   if(_dfTimer){ clearTimeout(_dfTimer); _dfTimer=null; }
@@ -2724,6 +2795,7 @@ function connectWS(){
           if(d && d._lt){ if(_ordTimer){ clearTimeout(_ordTimer); _ordTimer=null; } applyLowerThird(d); return; }
           if(d && d._lineup){ applyLineup(d); return; }
           if(d && d._defense){ applyDefense(d); return; }
+          if(d && d._subtel){ applySubTel(d); return; }
           if(d && d._battery){ applyBattery(d); return; }
           // 打歴（ROSTER の記録が正・編集や削除も反映）
           if(d && d._hist){ _histResults = Array.isArray(d.results) ? d.results : []; if(_pendingState) applyState(_pendingState); return; }
