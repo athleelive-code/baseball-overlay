@@ -1734,7 +1734,21 @@ function recGame(){
   keys.slice(20).forEach(function(x){ delete REC.games[x]; });
   return REC.games[k];
 }
-function recSave(){ try{ localStorage.setItem(REC_KEY, JSON.stringify(REC)); }catch(e){ toast('記録を保存できませんでした'); } }
+function recSave(){ try{ localStorage.setItem(REC_KEY, JSON.stringify(REC)); }catch(e){ toast('記録を保存できませんでした'); } recSendSoon(); }
+// この試合のチャプターをサーバーにも送る（YouTube の概要欄に入れるため）。続けて変わったら、まとめて1回
+var _recSendT = 0;
+function recSendSoon(){
+  clearTimeout(_recSendT);
+  _recSendT = setTimeout(function(){
+    try{
+      var gm = REC.games[String(S.gameId || 'x')];
+      if(!gm) return;
+      var marks = gm.list.map(function(r){ return {at:r.at, label:r.note || recSit(r.sit).replace(/　/g, ' ')}; });
+      fetch('/yt/api/chapters', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({gameId:String(S.gameId || ''), start:gm.start || 0, marks:marks, at:Date.now()})}).catch(function(){});
+    }catch(e){}
+  }, 1500);
+}
 function hms(sec){
   sec = Math.max(0, Math.round(sec));
   var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
@@ -2518,14 +2532,14 @@ function tcPaint(){
 window.addEventListener('orientationchange', function(){ setTimeout(layout, 300); });
 layout();
 paint();
-try{ recHist(); recPaint(); }catch(e){}
+try{ recHist(); recPaint(); recSendSoon(); }catch(e){}
 connect();
 wake();
 
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-17j';
+var APP_VER = '2026-12-20a';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){

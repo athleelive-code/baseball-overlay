@@ -140,7 +140,95 @@ function fail(res, e) {
   res.status(status).json({ ok: false, error: e.message, code: e.code || '' });
 }
 
+// ── チャプター（かんたんスコアの「プレーの記録」から届く。いちばん新しい試合の分だけ持つ）──
+let chapters = { gameId: '', start: 0, marks: [], at: 0 };
+try { const c = store.mem._chapters; if (c && Array.isArray(c.marks)) chapters = c; } catch (e) {}
+function cleanLabel(s) {
+  // 概要欄に使えない < > は全角にする。改行はやめて、長すぎるものは切る
+  return String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/</g, '＜').replace(/>/g, '＞').trim().slice(0, 60);
+}
+function hms(sec, long) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  const p = (n) => (n < 10 ? '0' : '') + n;
+  return long ? h + ':' + p(m) + ':' + p(s) : (h * 60 + m) + ':' + p(s);
+}
+// YouTube の決まり：0:00 から・3つ以上・時刻の順・それぞれ10秒以上
+function chapterText(marks, startMs) {
+  const list = marks.map((m) => ({ sec: (m.at - startMs) / 1000, label: cleanLabel(m.label) }))
+    .filter((m) => m.label && m.sec >= 0).sort((a, b) => a.sec - b.sec);
+  const out = [];
+  if (!list.length || list[0].sec >= 10) out.push({ sec: 0, label: '配信開始' });
+  list.forEach((m) => {
+    if (!out.length) { out.push({ sec: 0, label: m.label }); return; }
+    if (m.sec - out[out.length - 1].sec < 10) return;   // 10秒未満は、前のチャプターにまとめる
+    out.push(m);
+  });
+  if (out.length) out[0].sec = 0;
+  const long = out.some((m) => m.sec >= 3600);
+  return { lines: out.length, ok: out.length >= 3, text: out.map((m) => hms(m.sec, long) + ' ' + m.label).join('\n') };
+}
+// 目印のあいだだけを入れかえた新しい概要欄（目印がなければ末尾に足す）
+function replaceBlock(desc, pair, body) {
+  const st = markerState(desc, pair);
+  if (st === 'broken') return { ok: false, error: '概要欄の目印がこわれています（片方だけ・二重など）。YouTube の画面で目印を直すか消してください' };
+  const block = pair[0] + '\n' + body + '\n' + pair[1];
+  if (st === 'ok') {
+    const a = desc.indexOf(pair[0]), b = desc.indexOf(pair[1]) + pair[1].length;
+    return { ok: true, next: desc.slice(0, a) + block + desc.slice(b), before: desc.slice(0, a), after: desc.slice(b) };
+  }
+  const sep = desc.trim() ? (desc.endsWith('\n') ? '\n' : '\n\n') : '';
+  return { ok: true, next: desc + sep + block, before: desc, after: '' };
+}
+// 目印の外が1文字も変わっていないか
+function outsideSame(oldDesc, newDesc, pair) {
+  const strip = (d) => { const a = d.indexOf(pair[0]), b = d.indexOf(pair[1]); return a >= 0 && b > a ? [d.slice(0, a), d.slice(b + pair[1].length)] : [d, '']; };
+  const o = strip(oldDesc), n = strip(newDesc);
+  if (markerState(oldDesc, pair) === 'none') return newDesc.startsWith(oldDesc) && n[1] === '';
+  return o[0] === n[0] && o[1] === n[1];
+}
+
 module.exports = function mountYouTube(app) {
+  // かんたんスコアから、この試合のチャプターが届く（大きさと中身を確かめてから預かる）
+  app.post('/yt/api/chapters', (req, res) => {
+    const b = req.body || {};
+    const marks = Array.isArray(b.marks) ? b.marks.slice(0, 120).map((m) => ({ at: Number(m.at) || 0, label: cleanLabel(m.label) })).filter((m) => m.at > 0 && m.label) : [];
+    const at = Number(b.at) || Date.now();
+    if (at < chapters.at) return res.json({ ok: true, stale: true });
+    chapters = { gameId: String(b.gameId || '').slice(0, 40), start: Number(b.start) || 0, marks, at };
+    store.mem._chapters = chapters; store.save();
+    res.json({ ok: true, count: marks.length });
+  });
+
+  // 書きこまずに見本：新しい概要欄を作って、目印の外が変わらないかを確かめる（YouTube は読むだけ）
+  app.get('/yt/api/preview', needAdmin, async (req, res) => {
+    const id = parseVideoId(req.query.v) || store.get(OWNER).videoId;
+    if (!id) return res.status(400).json({ ok: false, error: '対象の動画が決まっていません' });
+    try {
+      const j = await yt(OWNER, 'videos?part=snippet,liveStreamingDetails&id=' + encodeURIComponent(id));
+      const v = j.items && j.items[0];
+      if (!v) return res.status(404).json({ ok: false, error: 'その動画が見つかりません' });
+      const desc = (v.snippet && v.snippet.description) || '';
+      const ytStart = Date.parse((v.liveStreamingDetails || {}).actualStartTime || '') || 0;
+      let marks = chapters.marks, startMs = ytStart || chapters.start, basis = ytStart ? 'youtube' : chapters.start ? 'button' : '';
+      const sample = req.query.sample === '1';
+      if (sample) {
+        // 見本のチャプター（試合の記録がないときに、書き方だけ確かめる用）
+        const t0 = startMs || Date.now();
+        marks = [[300, '1回表'], [900, '1回裏'], [1500, '2回表'], [2100, '2回裏'], [2700, '3回表']].map((x) => ({ at: t0 + x[0] * 1000, label: x[1] }));
+        startMs = t0; basis = basis || 'sample';
+      }
+      if (!startMs) return res.json({ ok: false, error: '0:00 にする時刻がありません（ライブ配信の動画ではなく、配信開始も押されていません）' });
+      const ch = chapterText(marks, startMs);
+      const r = replaceBlock(desc, MARK.chapters, ch.text);
+      if (!r.ok) return res.json({ ok: false, error: r.error });
+      const bytes = Buffer.byteLength(r.next, 'utf8');
+      res.json({ ok: true, id, title: (v.snippet || {}).title || '', basis, sample, gameMarks: chapters.marks.length,
+        chapterText: ch.text, chapterLines: ch.lines, chaptersValid: ch.ok, current: desc, next: r.next,
+        checks: { outsideSame: outsideSame(desc, r.next, MARK.chapters), bytes, bytesOk: bytes <= 5000, noAngle: !/[<>]/.test(r.next) } });
+    } catch (e) { fail(res, e); }
+  });
+
   // 今の様子
   app.get('/yt/api/status', needAdmin, async (req, res) => {
     const s = store.get(OWNER);
@@ -264,3 +352,6 @@ module.exports = function mountYouTube(app) {
 
 module.exports.parseVideoId = parseVideoId;
 module.exports.markerState = markerState;
+module.exports.chapterText = chapterText;
+module.exports.replaceBlock = replaceBlock;
+module.exports.outsideSame = outsideSame;

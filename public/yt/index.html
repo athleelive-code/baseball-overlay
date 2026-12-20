@@ -109,6 +109,26 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0d1117;border:1px soli
         <pre id="v-desc"></pre>
       </div>
     </section>
+
+    <!-- 書きこまずに見本 -->
+    <section class="card">
+      <h2>書きこまずに見本（チャプター）</h2>
+      <p class="note">かんたんスコアの「プレーの記録」から作ったチャプターを、概要欄にどう入れるかを見せます。<b>YouTube には書きこみません。</b>
+        試合の記録がないときは「見本のチャプターで試す」で、書き方だけ確かめられます。</p>
+      <div class="row"><button class="main" id="pv">この試合の記録で見本</button><button id="pv-sample">見本のチャプターで試す</button></div>
+      <div id="pvinfo" hidden>
+        <dl>
+          <dt>0:00 にした時刻</dt><dd id="pv-basis"></dd>
+          <dt>チャプター</dt><dd id="pv-lines"></dd>
+          <dt>目印の外</dt><dd id="pv-same"></dd>
+          <dt>長さ</dt><dd id="pv-bytes"></dd>
+        </dl>
+        <div class="note">入るチャプター</div>
+        <pre id="pv-ch"></pre>
+        <div class="note">書きこんだあとの概要欄（このとおりになります）</div>
+        <pre id="pv-next"></pre>
+      </div>
+    </section>
   </div>
 </main>
 <script>
@@ -216,6 +236,23 @@ g('read').addEventListener('click', function(){
     g('vinfo').hidden = false;
   });
 });
+
+function preview(sample){
+  api('GET', '/yt/api/preview' + (sample ? '?sample=1' : '')).then(function(j){
+    if(!j.ok){ showErr(j.error); g('pvinfo').hidden = true; return; }
+    showErr('');
+    g('pv-basis').textContent = {youtube:'YouTube が記録した配信開始の時刻', button:'かんたんスコアの「配信開始」を押した時刻', sample:'（見本）'}[j.basis] || j.basis;
+    g('pv-lines').innerHTML = (j.sample ? '見本 ' : 'この試合の記録 ' + j.gameMarks + '件 → ') + j.chapterLines + '個' +
+      (j.chaptersValid ? '　<span class="ok">YouTube の決まりを満たしています</span>' : '　<span class="ng">3つ以上ないので、まだチャプターになりません</span>');
+    g('pv-same').innerHTML = j.checks.outsideSame ? '<span class="ok">1文字も変わりません</span>' : '<span class="ng">変わってしまいます（書きこみません）</span>';
+    g('pv-bytes').innerHTML = j.checks.bytes + ' バイト（上限 5,000）' + (j.checks.bytesOk ? '' : '　<span class="ng">長すぎます</span>') + (j.checks.noAngle ? '' : '　<span class="ng">＜＞が入っています</span>');
+    g('pv-ch').textContent = j.chapterText;
+    g('pv-next').textContent = j.next;
+    g('pvinfo').hidden = false;
+  });
+}
+g('pv').addEventListener('click', function(){ preview(false); });
+g('pv-sample').addEventListener('click', function(){ preview(true); });
 
 if(Q.get('err')){ showErr(Q.get('err')); history.replaceState(null, '', '/yt/'); }
 if(KEY) enter();
