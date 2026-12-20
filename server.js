@@ -19,6 +19,9 @@ app.get(['/controller-unified.html', '/controller.html'], (req, res) => res.redi
 app.get('/speed.html',              (req, res) => res.redirect('/spd/'));
 app.get('/roster-pc.html',          (req, res) => res.redirect('/roster/'));
 
+// YouTube 連携（接続と、読むだけ）。くわしくは youtube.js
+require('./youtube')(app);
+
 // HTML は毎回サーバーに確かめてから使わせる。
 // OBS のブラウザソースは一度読んだページを強く抱え込むので、これが無いと
 // デプロイしても古い画面が出たままになる（画像や音は今までどおりキャッシュする）

@@ -1,0 +1,266 @@
+// ── YouTube 連携（第2段階：接続と、読むだけ）───────────────────────────────
+// ・Google と接続して、配信している YouTube チャンネルの動画の情報（題名・概要欄など）を読む。
+// ・この段階では、YouTube には何も書きこまない。
+// ・連携の操作は合言葉（環境変数 ATHLEE_ADMIN_KEY）を知っている人だけができる。
+// ・Google の鍵（リフレッシュトークン）はサーバーだけが持ち、画面には接続した直後に一度だけ見せる
+//   （Render の環境変数 YT_REFRESH_TOKEN に登録してもらうため。登録すると、デプロイしても消えない）。
+// ・将来、配信者ごとに自分のチャンネルを接続できるように、接続は「配信者の印（owner）」ごとに持つ。
+//   今は配信者が1人なので、印は 'default' だけ。保存の係（store）を入れかえれば、データベースにも移せる。
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const SCOPE = 'https://www.googleapis.com/auth/youtube.force-ssl';
+const OWNER = 'default';
+const FILE = path.join(__dirname, 'data', 'youtube.json');
+
+// ── 保存の係：今は「環境変数 → ファイル → 覚えているだけ」の順に読む ──
+const store = {
+  mem: {},
+  load() {
+    try { this.mem = JSON.parse(fs.readFileSync(FILE, 'utf8')) || {}; } catch (e) { this.mem = {}; }
+  },
+  save() {
+    try { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(this.mem)); } catch (e) {}
+  },
+  get(owner) {
+    const m = this.mem[owner] || {};
+    const envTok = owner === OWNER ? (process.env.YT_REFRESH_TOKEN || '').trim() : '';
+    // 画面で接続し直したら、そちらを先に使う（環境変数を登録し直すまでのあいだも動くように）
+    const refresh = m.refresh || envTok;
+    return { refresh, from: m.refresh ? 'screen' : envTok ? 'env' : '', channelId: m.channelId || '', channelTitle: m.channelTitle || '', videoId: m.videoId || '' };
+  },
+  set(owner, patch) {
+    this.mem[owner] = Object.assign({}, this.mem[owner] || {}, patch);
+    this.save();
+  },
+  clear(owner) {
+    delete this.mem[owner];
+    this.save();
+  }
+};
+store.load();
+
+// 短い間だけ覚えておくもの
+const pendingStates = new Map();   // state → {owner, exp}（Google から戻ってきたのが本物か確かめる）
+const showOnce = new Map();        // 印 → {token, exp}（鍵を一度だけ見せる）
+const accessCache = {};            // owner → {token, exp}
+function sweep() {
+  const now = Date.now();
+  for (const [k, v] of pendingStates) if (v.exp < now) pendingStates.delete(k);
+  for (const [k, v] of showOnce) if (v.exp < now) showOnce.delete(k);
+}
+
+function clientReady() { return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET); }
+function redirectUri(req) {
+  if (process.env.YT_REDIRECT_URI) return process.env.YT_REDIRECT_URI;
+  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  return proto + '://' + req.get('host') + '/yt/callback';
+}
+
+// 合言葉の確かめ（合言葉が登録されていなければ、だれも使えない）
+function adminOk(req) {
+  const want = process.env.ATHLEE_ADMIN_KEY || '';
+  const got = String(req.get('x-admin-key') || '');
+  if (!want || !got) return false;
+  const a = crypto.createHash('sha256').update(want).digest();
+  const b = crypto.createHash('sha256').update(got).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+function needAdmin(req, res, next) {
+  if (!process.env.ATHLEE_ADMIN_KEY) return res.status(503).json({ ok: false, error: 'サーバーに合言葉（ATHLEE_ADMIN_KEY）が登録されていません' });
+  if (!adminOk(req)) return res.status(401).json({ ok: false, error: '合言葉がちがいます' });
+  next();
+}
+
+// ── Google とのやりとり ──
+async function tokenRequest(params) {
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(Object.assign({ client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET }, params))
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error_description || j.error || ('HTTP ' + r.status)); e.code = j.error; throw e; }
+  return j;
+}
+async function accessToken(owner) {
+  const c = accessCache[owner];
+  if (c && c.exp > Date.now() + 60000) return c.token;
+  const s = store.get(owner);
+  if (!s.refresh) { const e = new Error('まだ Google と接続していません'); e.code = 'not_connected'; throw e; }
+  try {
+    const j = await tokenRequest({ grant_type: 'refresh_token', refresh_token: s.refresh });
+    accessCache[owner] = { token: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 };
+    return j.access_token;
+  } catch (e) {
+    if (e.code === 'invalid_grant') {
+      e.message = 'Google との接続が切れています（期限切れか、取り消されました）。接続し直してください';
+      e.code = 'expired';
+    }
+    throw e;
+  }
+}
+async function yt(owner, pathAndQuery) {
+  const tok = await accessToken(owner);
+  const r = await fetch('https://www.googleapis.com/youtube/v3/' + pathAndQuery, { headers: { Authorization: 'Bearer ' + tok } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const er = j.error || {};
+    const reason = er.errors && er.errors[0] && er.errors[0].reason;
+    const e = new Error(reason === 'quotaExceeded' ? '今日の YouTube の利用回数の上限に達しました（日本時間の夕方に戻ります）' : (er.message || ('HTTP ' + r.status)));
+    e.code = reason || 'youtube_error';
+    throw e;
+  }
+  return j;
+}
+
+// URL や ID から動画の ID を取り出す（watch?v= / youtu.be/ / live/ / shorts/ / ID そのまま）
+function parseVideoId(s) {
+  s = String(s || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:v=|youtu\.be\/|\/live\/|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : '';
+}
+
+const MARK = {
+  chapters: ['[ATHLEELIVE_CHAPTERS_START]', '[ATHLEELIVE_CHAPTERS_END]'],
+  teams: ['[ATHLEELIVE_TEAMS_START]', '[ATHLEELIVE_TEAMS_END]']
+};
+function markerState(desc, pair) {
+  const a = desc.indexOf(pair[0]), b = desc.indexOf(pair[1]);
+  if (a < 0 && b < 0) return 'none';
+  if (a >= 0 && b > a && desc.indexOf(pair[0], a + 1) < 0 && desc.indexOf(pair[1], b + 1) < 0) return 'ok';
+  return 'broken';   // 片方だけ・順番ちがい・二重など（このままでは書きこまない）
+}
+
+function fail(res, e) {
+  const status = e.code === 'not_connected' || e.code === 'expired' ? 409 : 502;
+  res.status(status).json({ ok: false, error: e.message, code: e.code || '' });
+}
+
+module.exports = function mountYouTube(app) {
+  // 今の様子
+  app.get('/yt/api/status', needAdmin, async (req, res) => {
+    const s = store.get(OWNER);
+    const out = { ok: true, clientReady: clientReady(), connected: !!s.refresh, from: s.from,
+      channelId: s.channelId, channelTitle: s.channelTitle, videoId: s.videoId, redirectUri: redirectUri(req) };
+    // 環境変数から読んでいてチャンネル名がわからないときは、ひとまず聞いてみる（1回だけ・読むだけ）
+    if (s.refresh && !s.channelTitle) {
+      try {
+        const j = await yt(OWNER, 'channels?part=snippet&mine=true');
+        const ch = j.items && j.items[0];
+        if (ch) { store.set(OWNER, { channelId: ch.id, channelTitle: ch.snippet.title }); out.channelId = ch.id; out.channelTitle = ch.snippet.title; }
+      } catch (e) { out.error = e.message; out.code = e.code || ''; }
+    }
+    res.json(out);
+  });
+
+  // Google の接続画面へ行くための URL を作る
+  app.post('/yt/api/auth-url', needAdmin, (req, res) => {
+    if (!clientReady()) return res.status(503).json({ ok: false, error: 'サーバーに GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET が登録されていません' });
+    sweep();
+    const state = crypto.randomBytes(24).toString('hex');
+    pendingStates.set(state, { owner: OWNER, exp: Date.now() + 10 * 60 * 1000 });
+    const u = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri(req), response_type: 'code',
+      scope: SCOPE, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state
+    });
+    res.json({ ok: true, url: u });
+  });
+
+  // Google から戻ってくるところ（合言葉はない。代わりに state で、こちらが送り出した人かを確かめる）
+  app.get('/yt/callback', async (req, res) => {
+    sweep();
+    const back = (q) => res.redirect('/yt/?' + new URLSearchParams(q));
+    const st = pendingStates.get(String(req.query.state || ''));
+    if (!st) return back({ err: '接続の受付が古いか、ちがう画面から来ました。もう一度「Googleと接続」を押してください' });
+    pendingStates.delete(String(req.query.state));
+    if (req.query.error) return back({ err: req.query.error === 'access_denied' ? '接続がキャンセルされました' : 'Google から：' + req.query.error });
+    try {
+      const j = await tokenRequest({ grant_type: 'authorization_code', code: String(req.query.code || ''), redirect_uri: redirectUri(req) });
+      if (!j.refresh_token) return back({ err: 'Google から鍵（リフレッシュトークン）が届きませんでした。Google アカウントの「サードパーティのアクセス」から AthleeLive を外して、もう一度接続してください' });
+      accessCache[st.owner] = { token: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 };
+      store.set(st.owner, { refresh: j.refresh_token, channelId: '', channelTitle: '' });
+      try {
+        const c = await yt(st.owner, 'channels?part=snippet&mine=true');
+        const ch = c.items && c.items[0];
+        if (ch) store.set(st.owner, { channelId: ch.id, channelTitle: ch.snippet.title });
+      } catch (e) {}
+      const once = crypto.randomBytes(16).toString('hex');
+      showOnce.set(once, { token: j.refresh_token, exp: Date.now() + 15 * 60 * 1000 });
+      back({ connected: '1', once });
+    } catch (e) {
+      back({ err: '接続に失敗しました：' + e.message });
+    }
+  });
+
+  // 接続した直後に一度だけ、鍵を見せる（Render の環境変数に登録してもらうため）
+  app.post('/yt/api/reveal', needAdmin, (req, res) => {
+    sweep();
+    const k = String((req.body && req.body.once) || '');
+    const v = showOnce.get(k);
+    if (!v) return res.status(410).json({ ok: false, error: 'もう表示できません（一度見せたか、15分たちました）。必要なら接続し直してください' });
+    showOnce.delete(k);
+    res.json({ ok: true, token: v.token });
+  });
+
+  // 接続を外す（Google 側でも取り消す）
+  app.post('/yt/api/disconnect', needAdmin, async (req, res) => {
+    const s = store.get(OWNER);
+    let revoked = false;
+    if (s.refresh) {
+      try {
+        const r = await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: s.refresh }) });
+        revoked = r.ok;
+      } catch (e) {}
+    }
+    store.clear(OWNER);
+    delete accessCache[OWNER];
+    res.json({ ok: true, revoked, envStillSet: !!process.env.YT_REFRESH_TOKEN });
+  });
+
+  // いま配信中（なければ予定）の自分の配信を探す（読むだけ）
+  app.get('/yt/api/live', needAdmin, async (req, res) => {
+    try {
+      const list = [];
+      for (const status of ['active', 'upcoming']) {
+        const j = await yt(OWNER, 'liveBroadcasts?part=snippet,status&broadcastType=all&maxResults=5&broadcastStatus=' + status);
+        (j.items || []).forEach((b) => list.push({ id: b.id, title: b.snippet.title, status, start: b.snippet.actualStartTime || b.snippet.scheduledStartTime || '' }));
+        if (status === 'active' && list.length) break;
+      }
+      res.json({ ok: true, list });
+    } catch (e) { fail(res, e); }
+  });
+
+  // 対象の動画を決める（URL か ID）
+  app.post('/yt/api/target', needAdmin, (req, res) => {
+    const id = parseVideoId(req.body && req.body.video);
+    if (req.body && req.body.video && !id) return res.status(400).json({ ok: false, error: '動画のURLかIDとして読み取れませんでした' });
+    store.set(OWNER, { videoId: id });
+    res.json({ ok: true, videoId: id });
+  });
+
+  // 動画の情報を読む（読むだけ。概要欄・題名・タグ・カテゴリ・配信開始の時刻・目印の様子）
+  app.get('/yt/api/video', needAdmin, async (req, res) => {
+    const id = parseVideoId(req.query.v) || store.get(OWNER).videoId;
+    if (!id) return res.status(400).json({ ok: false, error: '対象の動画が決まっていません' });
+    try {
+      const j = await yt(OWNER, 'videos?part=snippet,liveStreamingDetails,status&id=' + encodeURIComponent(id));
+      const v = j.items && j.items[0];
+      if (!v) return res.status(404).json({ ok: false, error: 'その動画が見つかりません（ほかのチャンネルの動画か、削除されています）' });
+      const s = store.get(OWNER);
+      const sn = v.snippet || {}, live = v.liveStreamingDetails || {};
+      const desc = sn.description || '';
+      res.json({ ok: true, id, title: sn.title || '', description: desc, length: desc.length, bytes: Buffer.byteLength(desc, 'utf8'),
+        tags: sn.tags || [], categoryId: sn.categoryId || '', defaultLanguage: sn.defaultLanguage || '',
+        privacy: (v.status || {}).privacyStatus || '', mine: !s.channelId || sn.channelId === s.channelId, channelTitle: sn.channelTitle || '',
+        actualStartTime: live.actualStartTime || '', actualEndTime: live.actualEndTime || '', scheduledStartTime: live.scheduledStartTime || '',
+        markers: { chapters: markerState(desc, MARK.chapters), teams: markerState(desc, MARK.teams) } });
+    } catch (e) { fail(res, e); }
+  });
+};
+
+module.exports.parseVideoId = parseVideoId;
+module.exports.markerState = markerState;

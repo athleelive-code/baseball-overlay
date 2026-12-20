@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>YouTube連携 | AthleeLive</title>
+<style>
+:root{--tap:48px;--gap:8px;--sep:16px}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.6}
+main{max-width:46em;margin:0 auto;padding:var(--sep)}
+h1{font-size:1.3em;margin:.2em 0 .1em}
+.lead{color:#8b949e;font-size:.9em;margin:0 0 var(--sep)}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:var(--sep);margin-bottom:var(--sep)}
+.card h2{font-size:1.05em;margin:0 0 .5em}
+.row{display:flex;gap:var(--gap);flex-wrap:wrap;align-items:center}
+input{flex:1;min-width:0;min-height:var(--tap);font-size:1em;border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;padding:0 .7em}
+button{min-height:var(--tap);min-width:var(--tap);font-size:1em;font-weight:800;border-radius:8px;border:1px solid #30363d;background:#21262d;color:#e6edf3;padding:0 1em;cursor:pointer}
+button.main{background:#f5c518;border-color:#f5c518;color:#111}
+button.red{color:#f85149}
+button:disabled{opacity:.5;cursor:default}
+.note{color:#8b949e;font-size:.85em}
+.ok{color:#3fdc6a;font-weight:800}
+.ng{color:#f85149;font-weight:800}
+.warn{background:#3a2a10;border:1px solid #f0883e;border-radius:8px;padding:.6em .8em;margin:.6em 0}
+.err{background:#3a1418;border:1px solid #f85149;border-radius:8px;padding:.6em .8em;margin-bottom:var(--sep)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.25em 1em;margin:.4em 0}
+dt{color:#8b949e}
+dd{margin:0;word-break:break-all}
+pre{white-space:pre-wrap;word-break:break-all;background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:.7em;max-height:24em;overflow:auto;font-size:.85em}
+.tok{font-family:ui-monospace,Menlo,monospace;font-size:.85em;word-break:break-all;background:#0d1117;border:1px dashed #f5c518;border-radius:8px;padding:.6em}
+.list{display:flex;flex-direction:column;gap:var(--gap);margin-top:var(--gap)}
+.list button{text-align:left;font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>YouTube連携</h1>
+  <p class="lead">配信している YouTube チャンネルと接続して、動画の情報を読みます。<b>この画面では YouTube に何も書きこみません。</b></p>
+
+  <div class="err" id="err" hidden></div>
+
+  <!-- 合言葉 -->
+  <section class="card" id="sec-key">
+    <h2>合言葉</h2>
+    <p class="note">Render に登録した合言葉（ATHLEE_ADMIN_KEY）を入れてください。この画面を閉じると忘れます。</p>
+    <div class="row"><input id="key" type="password" autocomplete="current-password" placeholder="合言葉"><button class="main" id="key-ok">入る</button></div>
+  </section>
+
+  <div id="body" hidden>
+    <!-- 鍵を一度だけ見せる -->
+    <section class="card" id="sec-once" hidden>
+      <h2>接続できました：Render に鍵を登録してください</h2>
+      <div class="warn">この鍵は<b>今だけ</b>表示します。チャットや LINE には貼らないでください。</div>
+      <ol class="note">
+        <li>下の「鍵をコピー」を押す</li>
+        <li>Render の baseball-overlay →「Environment」→「Add Environment Variable」</li>
+        <li>Key に <code>YT_REFRESH_TOKEN</code>、Value にコピーした鍵を貼る →「Save and deploy」</li>
+      </ol>
+      <p class="note">登録すると、サーバーを入れかえても接続が消えなくなります。</p>
+      <div class="tok" id="tok">（読み込み中）</div>
+      <div class="row" style="margin-top:var(--gap)"><button class="main" id="tok-copy">鍵をコピー</button><button id="tok-hide">登録したので隠す</button></div>
+    </section>
+
+    <!-- 接続 -->
+    <section class="card">
+      <h2>Google との接続</h2>
+      <dl>
+        <dt>サーバーの設定</dt><dd id="st-client">—</dd>
+        <dt>接続</dt><dd id="st-conn">—</dd>
+        <dt>チャンネル</dt><dd id="st-ch">—</dd>
+      </dl>
+      <div class="row">
+        <button class="main" id="connect">Googleと接続</button>
+        <button class="red" id="disconnect">接続を外す</button>
+        <button id="reload">状態を読み直す</button>
+      </div>
+      <p class="note">接続すると Google の画面が出ます。配信に使っているチャンネルを選んでください。「Google はこのアプリを確認していません」と出たら、「詳細」→「AthleeLive に移動」で進みます（自分用のアプリなので大丈夫です）。</p>
+    </section>
+
+    <!-- 対象の動画 -->
+    <section class="card">
+      <h2>対象の動画</h2>
+      <p class="note">ふだんは「配信中を探す」で選びます。見つからないときは、動画の URL を貼ってください。</p>
+      <div class="row"><button id="find-live">配信中を探す</button></div>
+      <div class="list" id="live-list"></div>
+      <div class="row" style="margin-top:var(--gap)"><input id="vurl" placeholder="動画のURL（例：https://www.youtube.com/live/xxxx）"><button id="vurl-ok">決める</button></div>
+      <p class="note">いまの対象：<b id="st-video">なし</b></p>
+    </section>
+
+    <!-- 読むだけ -->
+    <section class="card">
+      <h2>動画の情報を読む（読むだけ）</h2>
+      <div class="row"><button class="main" id="read">読む</button></div>
+      <div id="vinfo" hidden>
+        <dl>
+          <dt>題名</dt><dd id="v-title"></dd>
+          <dt>公開</dt><dd id="v-priv"></dd>
+          <dt>配信開始</dt><dd id="v-start"></dd>
+          <dt>タグ</dt><dd id="v-tags"></dd>
+          <dt>カテゴリ</dt><dd id="v-cat"></dd>
+          <dt>概要欄の長さ</dt><dd id="v-len"></dd>
+          <dt>チャプターの目印</dt><dd id="v-mc"></dd>
+          <dt>チーム紹介の目印</dt><dd id="v-mt"></dd>
+        </dl>
+        <div class="note">いまの概要欄（このまま残す部分）</div>
+        <pre id="v-desc"></pre>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+function g(id){ return document.getElementById(id); }
+var KEY = '';
+try{ KEY = sessionStorage.getItem('athlee-admin-key') || ''; }catch(e){}
+var Q = new URLSearchParams(location.search);
+
+function showErr(msg){ var e = g('err'); e.textContent = msg || ''; e.hidden = !msg; if(msg) e.scrollIntoView({block:'nearest'}); }
+function api(method, url, body){
+  return fetch(url, {method:method, headers:{'Content-Type':'application/json', 'X-Admin-Key':KEY}, body:body ? JSON.stringify(body) : undefined})
+    .then(function(r){ return r.json().catch(function(){ return {ok:false, error:'HTTP ' + r.status}; }).then(function(j){ j._status = r.status; return j; }); });
+}
+function fmtTime(s){ if(!s) return ''; var d = new Date(s); return isNaN(d) ? s : d.toLocaleString('ja-JP'); }
+
+function enter(){
+  KEY = g('key').value.trim() || KEY;
+  if(!KEY){ showErr('合言葉を入れてください'); return; }
+  api('GET', '/yt/api/status').then(function(j){
+    if(j._status === 401 || j._status === 503){ showErr(j.error); g('body').hidden = true; return; }
+    try{ sessionStorage.setItem('athlee-admin-key', KEY); }catch(e){}
+    g('sec-key').hidden = true; g('body').hidden = false; showErr('');
+    paintStatus(j);
+    // 接続した直後なら、鍵を一度だけ見せる
+    if(Q.get('once')){
+      g('sec-once').hidden = false;
+      api('POST', '/yt/api/reveal', {once:Q.get('once')}).then(function(r){
+        g('tok').textContent = r.ok ? r.token : r.error;
+        g('tok-copy').disabled = !r.ok;
+      });
+      history.replaceState(null, '', '/yt/');
+    }
+  }).catch(function(){ showErr('サーバーにつながりません'); });
+}
+function paintStatus(j){
+  g('st-client').innerHTML = j.clientReady ? '<span class="ok">OK</span>' : '<span class="ng">GOOGLE_CLIENT_ID / SECRET が未登録</span>';
+  g('st-conn').innerHTML = j.connected
+    ? '<span class="ok">接続ずみ</span>（' + (j.from === 'env' ? 'Render の環境変数の鍵' : 'この画面で接続した鍵' + (j.from === 'screen' ? '。Render への登録がまだなら、デプロイで消えます' : '')) + '）'
+    : '<span class="ng">まだ接続していません</span>';
+  g('st-ch').textContent = j.channelTitle || (j.connected ? '（読み取れませんでした）' : '—');
+  g('st-video').textContent = j.videoId ? j.videoId : 'なし';
+  g('connect').textContent = j.connected ? 'Googleと接続し直す' : 'Googleと接続';
+  g('disconnect').disabled = !j.connected;
+  if(j.error) showErr(j.error);
+}
+function reload(){ api('GET', '/yt/api/status').then(function(j){ if(j.ok){ showErr(''); paintStatus(j); } else showErr(j.error); }); }
+
+g('key-ok').addEventListener('click', enter);
+g('key').addEventListener('keydown', function(e){ if(e.key === 'Enter') enter(); });
+g('reload').addEventListener('click', reload);
+g('connect').addEventListener('click', function(){
+  api('POST', '/yt/api/auth-url').then(function(j){ if(j.ok) location.href = j.url; else showErr(j.error); });
+});
+g('disconnect').addEventListener('click', function(){
+  if(!confirm('Google との接続を外しますか？（Google 側でも取り消します）')) return;
+  api('POST', '/yt/api/disconnect').then(function(j){
+    if(!j.ok){ showErr(j.error); return; }
+    alert('接続を外しました。' + (j.envStillSet ? '\nRender の環境変数 YT_REFRESH_TOKEN も消してください（残っていると、使えない鍵が残ります）。' : ''));
+    reload();
+  });
+});
+g('tok-copy').addEventListener('click', function(){
+  var t = g('tok').textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ g('tok-copy').textContent = 'コピーしました'; })
+    .catch(function(){ var r = document.createRange(); r.selectNodeContents(g('tok')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); alert('選んだ状態にしたので、コピーしてください'); });
+});
+g('tok-hide').addEventListener('click', function(){ g('tok').textContent = ''; g('sec-once').hidden = true; });
+
+g('find-live').addEventListener('click', function(){
+  g('live-list').innerHTML = '<div class="note">探しています…</div>';
+  api('GET', '/yt/api/live').then(function(j){
+    if(!j.ok){ g('live-list').innerHTML = ''; showErr(j.error); return; }
+    if(!j.list.length){ g('live-list').innerHTML = '<div class="note">配信中・予定の配信は見つかりませんでした。URL を貼ってください。</div>'; return; }
+    g('live-list').innerHTML = '';
+    j.list.forEach(function(b){
+      var bt = document.createElement('button');
+      bt.textContent = (b.status === 'active' ? '🔴 配信中　' : '🕒 予定　') + b.title + (b.start ? '（' + fmtTime(b.start) + '）' : '');
+      bt.addEventListener('click', function(){ setTarget(b.id); });
+      g('live-list').appendChild(bt);
+    });
+  });
+});
+function setTarget(v){
+  api('POST', '/yt/api/target', {video:v}).then(function(j){
+    if(!j.ok){ showErr(j.error); return; }
+    showErr(''); g('st-video').textContent = j.videoId || 'なし'; g('live-list').innerHTML = '';
+  });
+}
+g('vurl-ok').addEventListener('click', function(){ setTarget(g('vurl').value); });
+
+var MK = {none:'まだ無い（はじめて書くときに末尾へ足します）', ok:'<span class="ok">あり</span>', broken:'<span class="ng">こわれています（片方だけ・二重など）。このままでは書きこみません</span>'};
+g('read').addEventListener('click', function(){
+  api('GET', '/yt/api/video').then(function(j){
+    if(!j.ok){ showErr(j.error); g('vinfo').hidden = true; return; }
+    showErr('');
+    g('v-title').textContent = j.title + (j.mine ? '' : '（⚠ 接続したチャンネルの動画ではありません）');
+    g('v-priv').textContent = {public:'公開', unlisted:'限定公開', private:'非公開'}[j.privacy] || j.privacy;
+    g('v-start').textContent = j.actualStartTime ? fmtTime(j.actualStartTime) + (j.actualEndTime ? '（終了 ' + fmtTime(j.actualEndTime) + '）' : '（配信中）') : (j.scheduledStartTime ? '予定 ' + fmtTime(j.scheduledStartTime) : 'ライブ配信ではありません');
+    g('v-tags').textContent = j.tags.length ? j.tags.length + '個（' + j.tags.slice(0, 8).join('、') + (j.tags.length > 8 ? '…' : '') + '）' : 'なし';
+    g('v-cat').textContent = j.categoryId;
+    g('v-len').textContent = j.length + '文字（上限の目安 5,000 バイトのうち ' + j.bytes + ' バイト）';
+    g('v-mc').innerHTML = MK[j.markers.chapters];
+    g('v-mt').innerHTML = MK[j.markers.teams];
+    g('v-desc').textContent = j.description || '（空）';
+    g('vinfo').hidden = false;
+  });
+});
+
+if(Q.get('err')){ showErr(Q.get('err')); history.replaceState(null, '', '/yt/'); }
+if(KEY) enter();
+</script>
+</body>
+</html>
