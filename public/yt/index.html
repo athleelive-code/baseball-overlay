@@ -295,7 +295,11 @@ g('w-restore').addEventListener('click', function(){
   api('POST', '/yt/api/restore', {}).then(function(j){
     if(!j.ok){ showErr(j.error); return; }
     showErr('');
-    g('w-checks').innerHTML = '<dt>結果</dt><dd>' + (j.same ? '<span class="ok">元の概要欄に戻しました</span>' : '<span class="ng">戻しましたが、元と少しちがいます</span>') + '</dd>';
+    var msg = j.nothing ? '<span class="ok">チャプターは入っていません（戻すものはありません）</span>'
+      : j.same ? '<span class="ok">チャプターを取りのぞいて、元の概要欄に戻しました</span>'
+      : j.left ? '<span class="ng">戻すように送りましたが、YouTube 側の反映がまだのようです。1分ほど待って、動画のページで確かめてください</span>'
+      : '<span class="ng">チャプターは消えましたが、元と少しちがいます</span>';
+    g('w-checks').innerHTML = '<dt>結果</dt><dd>' + msg + '</dd>' + (j.nothing ? '' : '<dt>文字数</dt><dd>送った ' + j.sentLen + ' ／ 読み直した ' + j.gotLen + (j.backupLen !== null ? ' ／ 書きこむ前 ' + j.backupLen : '') + '</dd>');
     g('w-desc').textContent = j.description; g('winfo').hidden = false;
   });
 });

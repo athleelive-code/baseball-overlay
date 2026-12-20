@@ -198,6 +198,17 @@ function replaceBlock(desc, pair, body) {
   const sep = desc.trim() ? (desc.endsWith('\n') ? '\n' : '\n\n') : '';
   return { ok: true, next: desc + sep + block, before: desc, after: '' };
 }
+// 目印ではさんだところを取りのぞく（足したときに入れた空行も取る）。目印がこわれていたら null
+function removeBlock(desc, pair) {
+  const st = markerState(desc, pair);
+  if (st === 'none') return desc;
+  if (st !== 'ok') return null;
+  const a = desc.indexOf(pair[0]), b = desc.indexOf(pair[1]) + pair[1].length;
+  let head = desc.slice(0, a), tail = desc.slice(b);
+  if (!tail.trim()) { head = head.replace(/\s+$/, ''); tail = ''; }
+  else { tail = tail.replace(/^\n/, ''); }
+  return head + tail;
+}
 // 目印の外が1文字も変わっていないか
 function outsideSame(oldDesc, newDesc, pair) {
   const strip = (d) => { const a = d.indexOf(pair[0]), b = d.indexOf(pair[1]); return a >= 0 && b > a ? [d.slice(0, a), d.slice(b + pair[1].length)] : [d, '']; };
@@ -266,15 +277,30 @@ module.exports = function mountYouTube(app) {
   // 書きこむ前の概要欄に戻す（控えがあるときだけ）
   app.post('/yt/api/restore', needAdmin, async (req, res) => {
     const id = parseVideoId(req.body && req.body.v) || store.get(OWNER).videoId;
+    if (!id) return res.status(400).json({ ok: false, error: '対象の動画が決まっていません' });
     const b = (store.mem._backups || {})[id];
-    if (!id || !b) return res.json({ ok: false, error: 'この動画の、書きこむ前の控えがありません（サーバーを入れかえると控えは消えます）' });
     try {
       const v = await readVideo(id);
-      await ytPut(OWNER, 'videos?part=snippet', { id, snippet: snippetFor(v.snippet, b.description) });
-      const after = (await readVideo(id)).snippet;
-      const same = norm(after.description) === norm(b.description);
-      if (same) { delete store.mem._backups[id]; store.save(); }
-      res.json({ ok: true, same, description: after.description || '' });
+      const cur = v.snippet.description || '';
+      if (markerState(cur, MARK.chapters) === 'none') return res.json({ ok: true, same: true, nothing: true, description: cur });
+      // 今の概要欄から、目印ではさんだところだけを取りのぞく（ほかの文はそのまま）
+      const target = removeBlock(cur, MARK.chapters);
+      if (target === null) return res.json({ ok: false, error: '概要欄の目印がこわれているので、戻せません。YouTube の画面で直してください' });
+      const put = await ytPut(OWNER, 'videos?part=snippet', { id, snippet: snippetFor(v.snippet, target) });
+      // 読み直す（YouTube 側の反映が少しおくれることがあるので、合わなければ少し待って読み直す）
+      let got = '';
+      for (let i = 0; i < 3; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 1500));
+        got = (await readVideo(id)).snippet.description || '';
+        if (norm(got) === norm(target)) break;
+      }
+      const putDesc = put && put.snippet ? (put.snippet.description || '') : null;
+      const same = norm(got) === norm(target);
+      const left = markerState(got, MARK.chapters) !== 'none';
+      if (same && b) { delete store.mem._backups[id]; store.save(); }
+      res.json({ ok: true, same, left, emptyTarget: !target.trim(), sentLen: target.length, gotLen: got.length,
+        putSame: putDesc === null ? null : norm(putDesc) === norm(target),
+        backupLen: b ? b.description.length : null, description: got });
     } catch (e) { fail(res, e); }
   });
 
