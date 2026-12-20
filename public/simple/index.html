@@ -411,7 +411,6 @@ body.wide.dense .mid{max-height:20em}
   <button id="b-rec" aria-label="この場面を記録">⏺ 記録<b id="b-rec-n" hidden></b></button>
   <button id="b-maxinn">7回制</button>
   <button id="b-share">⚙ 設定</button>
-  <button id="b-full">本体</button>
 </div>
 
 <!-- 試合が終わったら、イニングの段の代わりに出す -->
@@ -664,6 +663,9 @@ body.wide.dense .mid{max-height:20em}
     <div class="sh">オーバーレイ（OBS のブラウザソースに貼る）</div>
     <div class="srow2"><span class="u" id="ovurl"></span>
       <button id="a-copy">コピー</button><button id="a-open">開く</button></div>
+    <div class="sh">前のコントローラー（本体）</div>
+    <div class="note">前から使っている大きいほうのコントローラーに切りかえます。切りかえると、この画面は閉じます。</div>
+    <button id="b-full">本体のコントローラーに切りかえる</button>
     <button class="close" id="share-close">✕ 閉じてスコアに戻る</button>
   </div>
 </div>
@@ -2539,7 +2541,7 @@ wake();
 // ── 新しい版への自動の入れかえ ──
 // 開きっぱなしのスマホでは、直した版に入れかわらない。ときどき自分のページを取りに行き、
 // 版の印（APP_VER）が変わっていたら読み込み直す。試合の状態は端末に保存してあるので消えない
-var APP_VER = '2026-12-20a';
+var APP_VER = '2026-12-20b';
 function checkUpdate(){
   try{
     fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
