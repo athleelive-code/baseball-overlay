@@ -232,46 +232,125 @@ async function readVideo(id) {
   return v;
 }
 
+async function writeChapters(id, sample) {
+    const v = await readVideo(id);
+    const s = store.get(OWNER);
+    if (s.channelId && v.snippet.channelId !== s.channelId) return ({ ok: false, error: '接続したチャンネルの動画ではないので、書きこみません' });
+    const sn = v.snippet, desc = sn.description || '';
+    const ytStart = Date.parse((v.liveStreamingDetails || {}).actualStartTime || '') || 0;
+    let marks = chapters.marks, startMs = ytStart || chapters.start;
+    if (sample) { const t0 = startMs || Date.now(); marks = [[300, '1回表'], [900, '1回裏'], [1500, '2回表'], [2100, '2回裏'], [2700, '3回表']].map((x) => ({ at: t0 + x[0] * 1000, label: x[1] })); startMs = t0; }
+    if (!startMs) return ({ ok: false, error: '0:00 にする時刻がありません' });
+    const ch = chapterText(marks, startMs);
+    if (!ch.ok) return ({ ok: false, error: 'チャプターが3つ以上ないので、まだ書きこみません' });
+    const r = replaceBlock(desc, MARK.chapters, ch.text);
+    if (!r.ok) return ({ ok: false, error: r.error });
+    const bytes = Buffer.byteLength(r.next, 'utf8');
+    if (!outsideSame(desc, r.next, MARK.chapters)) return ({ ok: false, error: '目印の外が変わってしまうので、書きこみません' });
+    if (bytes > 5000) return ({ ok: false, error: '概要欄が長すぎる（' + bytes + ' バイト）ので、書きこみません' });
+    if (/[<>]/.test(r.next)) return ({ ok: false, error: '概要欄に ＜＞ が入っているので、書きこみません' });
+    if (norm(r.next) === norm(desc)) return ({ ok: true, unchanged: true, chapterText: ch.text });
+    // 書く前の概要欄を控えておく（「書きこむ前に戻す」で使う）
+    const backups = store.mem._backups || {};
+    if (!backups[id]) backups[id] = { description: desc, at: Date.now() }; // いちばん最初の概要欄を残す
+    store.mem._backups = backups; store.save();
+    await ytPut(OWNER, 'videos?part=snippet', { id, snippet: snippetFor(sn, r.next) });
+    // もう一度読んで、ちゃんと入ったか・題名やタグが消えていないかを確かめる
+    let after;
+    for (let i = 0; i < 3; i++) { // YouTube 側の反映が少しおくれることがあるので、合わなければ待って読み直す
+      if (i) await new Promise((r) => setTimeout(r, 1500));
+      after = (await readVideo(id)).snippet;
+      if (norm(after.description) === norm(r.next)) break;
+    }
+    const checks = {
+      description: norm(after.description) === norm(r.next),
+      outsideSame: outsideSame(desc, after.description || '', MARK.chapters),
+      title: after.title === sn.title,
+      tags: JSON.stringify(after.tags || []) === JSON.stringify(sn.tags || []),
+      category: after.categoryId === sn.categoryId
+    };
+    return ({ ok: true, chapterText: ch.text, checks, allOk: Object.values(checks).every(Boolean), description: after.description || '' });
+}
+
+// ---- 試合中に自動で書きこむ ----
+// チャプターが届いたら少し待ってから書く（つづけて届いたらまとめる）。前に書いてから2分は空ける。
+const AUTO_WAIT = Number(process.env.YT_AUTO_WAIT_MS) || 20 * 1000, AUTO_GAP = Number(process.env.YT_AUTO_GAP_MS) || 2 * 60 * 1000;
+const auto = Object.assign({ on: false, gameId: '', lastAt: 0, lastOk: null, lastMsg: '', count: 0 }, store.mem._auto || {});
+let autoTimer = null, autoNext = 0, autoRetry = 0, autoBusy = false;
+function autoSave() { store.mem._auto = auto; store.save(); }
+function autoNote(ok, msg) { auto.lastOk = ok; auto.lastMsg = msg; auto.lastTry = Date.now(); autoSave(); }
+function autoKick(delay) {
+  if (!auto.on) return;
+  clearTimeout(autoTimer);
+  const wait = Math.max(delay, auto.lastAt + AUTO_GAP - Date.now(), 0);
+  autoNext = Date.now() + wait;
+  autoTimer = setTimeout(autoRun, wait);
+}
+async function findLive() {
+  const j = await yt(OWNER, 'liveBroadcasts?part=snippet&broadcastType=all&maxResults=1&broadcastStatus=active');
+  return j.items && j.items[0] ? j.items[0].id : '';
+}
+async function autoRun() {
+  autoTimer = null; autoNext = 0;
+  if (!auto.on) return;
+  if (autoBusy) return autoKick(5000);
+  autoBusy = true;
+  try {
+    if (auto.gameId && chapters.gameId !== auto.gameId) { autoNote(false, 'ちがう試合の記録が届いたので、書きこみませんでした（自動を一度OFFにしてONにすると、新しい試合に切りかわります）'); return; }
+    let id = store.get(OWNER).videoId;
+    if (!id) { id = await findLive(); if (id) store.set(OWNER, { videoId: id }); }
+    if (!id) { autoNote(false, '配信中の動画が見つかりません。対象の動画を決めてください'); if (autoRetry < 3) { autoRetry++; autoKick(60 * 1000 * autoRetry); } return; }
+    const r = await writeChapters(id, false);
+    if (!r.ok) { autoNote(false, r.error); return; } // 中身の問題は、次のチャプターが届いたときにまた試す
+    autoRetry = 0; auto.lastAt = Date.now();
+    if (!r.unchanged) auto.count++;
+    autoNote(r.unchanged || r.allOk, r.unchanged ? 'チャプターに変わりがないので、書きこみませんでした' : r.allOk ? '書きこみました' : '書きこみましたが、確かめで合わないところがあります');
+  } catch (e) {
+    autoNote(false, e.message);
+    if (e.code !== 'quotaExceeded' && autoRetry < 3) { autoRetry++; autoKick(60 * 1000 * autoRetry); }
+  } finally { autoBusy = false; }
+}
+function autoStatus() {
+  return { on: auto.on, gameId: auto.gameId, chaptersGame: chapters.gameId, marks: chapters.marks.length, video: store.get(OWNER).videoId || '',
+    lastAt: auto.lastAt, lastTry: auto.lastTry || 0, lastOk: auto.lastOk, lastMsg: auto.lastMsg, count: auto.count, nextAt: autoNext };
+}
+
 module.exports = function mountYouTube(app) {
+  app.get('/yt/api/auto', needAdmin, (req, res) => res.json({ ok: true, ...autoStatus() }));
+  app.post('/yt/api/auto', needAdmin, (req, res) => {
+    const on = !!(req.body && req.body.on);
+    clearTimeout(autoTimer); autoTimer = null; autoNext = 0; autoRetry = 0;
+    auto.on = on;
+    if (on) {
+      // いま記録している試合に決める（12時間より古い記録なら、次に届いた試合に決める）
+      auto.gameId = chapters.gameId && Date.now() - chapters.at < 12 * 3600 * 1000 ? chapters.gameId : '';
+      auto.count = 0; auto.lastAt = 0; auto.lastOk = null; auto.lastMsg = 'ONにしました。チャプターが届いたら書きこみます';
+      autoKick(3000);
+    } else auto.lastMsg = 'OFFにしました';
+    autoSave();
+    res.json({ ok: true, ...autoStatus() });
+  });
+  // 今すぐ書きこむ（試合のおわりの最後の書きこみなど）
+  app.post('/yt/api/auto/now', needAdmin, async (req, res) => {
+    let id = store.get(OWNER).videoId;
+    if (!id) { try { id = await findLive(); } catch (e) {} if (id) store.set(OWNER, { videoId: id }); }
+    if (!id) return res.json({ ok: false, error: '対象の動画が決まっていません（配信中の動画も見つかりません）' });
+    if (autoBusy) return res.json({ ok: false, error: 'いま書きこみ中です。少し待ってください' });
+    if (auto.on && auto.gameId && chapters.gameId !== auto.gameId) return res.json({ ok: false, error: 'いま届いている記録は、自動をONにした試合とちがうので、書きこみません', status: autoStatus() });
+    autoBusy = true;
+    try {
+      const r = await writeChapters(id, false);
+      if (r.ok) { auto.lastAt = Date.now(); if (!r.unchanged) auto.count++; }
+      autoNote(r.ok && (r.unchanged || r.allOk), r.ok ? (r.unchanged ? 'チャプターに変わりがないので、書きこみませんでした' : '今すぐ書きこみました') : r.error);
+      res.json({ ...r, ...{ status: autoStatus() } });
+    } catch (e) { autoNote(false, e.message); fail(res, e); } finally { autoBusy = false; }
+  });
+
   // テスト用の動画に書きこむ：見本と同じものを作り、確かめてから書き、もう一度読んで確かめる
   app.post('/yt/api/write', needAdmin, async (req, res) => {
     const id = parseVideoId(req.body && req.body.v) || store.get(OWNER).videoId;
     if (!id) return res.status(400).json({ ok: false, error: '対象の動画が決まっていません' });
-    const sample = !!(req.body && req.body.sample);
-    try {
-      const v = await readVideo(id);
-      const s = store.get(OWNER);
-      if (s.channelId && v.snippet.channelId !== s.channelId) return res.json({ ok: false, error: '接続したチャンネルの動画ではないので、書きこみません' });
-      const sn = v.snippet, desc = sn.description || '';
-      const ytStart = Date.parse((v.liveStreamingDetails || {}).actualStartTime || '') || 0;
-      let marks = chapters.marks, startMs = ytStart || chapters.start;
-      if (sample) { const t0 = startMs || Date.now(); marks = [[300, '1回表'], [900, '1回裏'], [1500, '2回表'], [2100, '2回裏'], [2700, '3回表']].map((x) => ({ at: t0 + x[0] * 1000, label: x[1] })); startMs = t0; }
-      if (!startMs) return res.json({ ok: false, error: '0:00 にする時刻がありません' });
-      const ch = chapterText(marks, startMs);
-      if (!ch.ok) return res.json({ ok: false, error: 'チャプターが3つ以上ないので、まだ書きこみません' });
-      const r = replaceBlock(desc, MARK.chapters, ch.text);
-      if (!r.ok) return res.json({ ok: false, error: r.error });
-      const bytes = Buffer.byteLength(r.next, 'utf8');
-      if (!outsideSame(desc, r.next, MARK.chapters)) return res.json({ ok: false, error: '目印の外が変わってしまうので、書きこみません' });
-      if (bytes > 5000) return res.json({ ok: false, error: '概要欄が長すぎる（' + bytes + ' バイト）ので、書きこみません' });
-      if (/[<>]/.test(r.next)) return res.json({ ok: false, error: '概要欄に ＜＞ が入っているので、書きこみません' });
-      if (norm(r.next) === norm(desc)) return res.json({ ok: true, unchanged: true, chapterText: ch.text });
-      // 書く前の概要欄を控えておく（「書きこむ前に戻す」で使う）
-      const backups = store.mem._backups || {};
-      if (!backups[id]) backups[id] = { description: desc, at: Date.now() }; // いちばん最初の概要欄を残す
-      store.mem._backups = backups; store.save();
-      await ytPut(OWNER, 'videos?part=snippet', { id, snippet: snippetFor(sn, r.next) });
-      // もう一度読んで、ちゃんと入ったか・題名やタグが消えていないかを確かめる
-      const after = (await readVideo(id)).snippet;
-      const checks = {
-        description: norm(after.description) === norm(r.next),
-        outsideSame: outsideSame(desc, after.description || '', MARK.chapters),
-        title: after.title === sn.title,
-        tags: JSON.stringify(after.tags || []) === JSON.stringify(sn.tags || []),
-        category: after.categoryId === sn.categoryId
-      };
-      res.json({ ok: true, chapterText: ch.text, checks, allOk: Object.values(checks).every(Boolean), description: after.description || '' });
-    } catch (e) { fail(res, e); }
+    try { res.json(await writeChapters(id, !!(req.body && req.body.sample))); } catch (e) { fail(res, e); }
   });
 
   // 書きこむ前の概要欄に戻す（控えがあるときだけ）
@@ -312,7 +391,11 @@ module.exports = function mountYouTube(app) {
     if (at < chapters.at) return res.json({ ok: true, stale: true });
     chapters = { gameId: String(b.gameId || '').slice(0, 40), start: Number(b.start) || 0, marks, at };
     store.mem._chapters = chapters; store.save();
-    res.json({ ok: true, count: marks.length });
+    if (auto.on) {
+      if (!auto.gameId && chapters.gameId) { auto.gameId = chapters.gameId; autoSave(); }
+      if (chapters.gameId === auto.gameId) autoKick(AUTO_WAIT);
+    }
+    res.json({ ok: true, count: marks.length, auto: auto.on });
   });
 
   // 書きこまずに見本：新しい概要欄を作って、目印の外が変わらないかを確かめる（YouTube は読むだけ）

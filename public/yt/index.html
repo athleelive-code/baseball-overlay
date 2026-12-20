@@ -130,6 +130,27 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0d1117;border:1px soli
       </div>
     </section>
 
+    <!-- 試合中に自動で書きこむ -->
+    <section class="card">
+      <h2>試合中に自動で書きこむ</h2>
+      <div class="note">ONにすると、かんたんスコアでイニングが変わるたびに、選んでいる動画の概要欄のチャプターを書きかえます。
+        動画を決めていないときは、配信中の動画を探して使います。書きこむのは、前に書いてから2分以上たってからです。</div>
+      <dl>
+        <dt>自動</dt><dd id="a-on">—</dd>
+        <dt>試合</dt><dd id="a-game">—</dd>
+        <dt>チャプター</dt><dd id="a-marks">—</dd>
+        <dt>書いた回数</dt><dd id="a-count">—</dd>
+        <dt>最後に書いた</dt><dd id="a-last">—</dd>
+        <dt>次の予定</dt><dd id="a-next">—</dd>
+        <dt>様子</dt><dd id="a-msg">—</dd>
+      </dl>
+      <div class="row">
+        <button class="main" id="a-toggle">自動をONにする</button>
+        <button id="a-now">今すぐ書きこむ</button>
+      </div>
+      <div class="note">試合がおわったら「今すぐ書きこむ」を押して最後の形にし、自動をOFFにしてください。</div>
+    </section>
+
     <!-- テスト用の動画に書きこむ -->
     <section class="card">
       <h2>テスト用の動画に書きこむ</h2>
@@ -303,6 +324,33 @@ g('w-restore').addEventListener('click', function(){
     g('w-desc').textContent = j.description; g('winfo').hidden = false;
   });
 });
+
+var AUTO = null;
+function hm(t){ if(!t) return '—'; var d = new Date(t); return ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2) + ':' + ('0'+d.getSeconds()).slice(-2); }
+function autoPaint(a){
+  if(!a) return; AUTO = a;
+  g('a-on').innerHTML = a.on ? '<span class="ok">ON</span>' : 'OFF';
+  g('a-game').textContent = a.on ? (a.gameId ? (a.gameId === a.chaptersGame ? 'いま記録している試合' : 'ONにしたときの試合（いまの記録とちがいます）') : '次に記録が届いた試合') : '—';
+  g('a-marks').textContent = a.marks + ' 個' + (a.marks < 2 ? '（2つ以上たまると書きこみます）' : '');
+  g('a-count').textContent = a.count + ' 回';
+  g('a-last').textContent = hm(a.lastAt);
+  g('a-next').textContent = a.nextAt ? hm(a.nextAt) + ' ごろ' : '—';
+  g('a-msg').innerHTML = a.lastMsg ? '<span class="' + (a.lastOk === false ? 'ng' : a.lastOk ? 'ok' : '') + '">' + esc(a.lastMsg) + '</span>' + (a.lastTry ? '（' + hm(a.lastTry) + '）' : '') : '—';
+  g('a-toggle').textContent = a.on ? '自動をOFFにする' : '自動をONにする';
+  g('a-toggle').className = a.on ? 'red' : 'main';
+}
+function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function autoLoad(){ if(!KEY) return; fetch('/yt/api/auto', {headers:{'X-Admin-Key':KEY}}).then(function(r){ return r.json(); }).then(function(j){ if(j.ok) autoPaint(j); }).catch(function(){}); }
+g('a-toggle').addEventListener('click', function(){
+  var on = !(AUTO && AUTO.on);
+  if(on && !confirm('試合中に自動で書きこむようにしますか？')) return;
+  api('POST', '/yt/api/auto', {on:on}).then(function(j){ if(!j.ok){ showErr(j.error); return; } showErr(''); autoPaint(j); });
+});
+g('a-now').addEventListener('click', function(){
+  if(!confirm('いまのチャプターを、すぐに書きこみますか？')) return;
+  api('POST', '/yt/api/auto/now', {}).then(function(j){ if(j.status) autoPaint(j.status); if(!j.ok){ showErr(j.error); return; } showErr(''); });
+});
+autoLoad(); setInterval(autoLoad, 10000);
 
 if(Q.get('err')){ showErr(Q.get('err')); history.replaceState(null, '', '/yt/'); }
 if(KEY) enter();
