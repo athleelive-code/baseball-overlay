@@ -116,6 +116,24 @@ async function yt(owner, pathAndQuery) {
   return j;
 }
 
+// 書きこみ（videos.update）。題名・カテゴリなどは読んだまま送り返す
+async function ytPut(owner, pathAndQuery, body) {
+  const tok = await accessToken(owner);
+  const r = await fetch('https://www.googleapis.com/youtube/v3/' + pathAndQuery, {
+    method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const er = j.error || {};
+    const reason = er.errors && er.errors[0] && er.errors[0].reason;
+    const e = new Error(reason === 'quotaExceeded' ? '今日の YouTube の利用回数の上限に達しました（日本時間の夕方に戻ります）'
+      : reason === 'insufficientPermissions' || r.status === 403 ? '書きこむ許可がありません（接続したチャンネルの動画か、接続し直しが必要か確かめてください）'
+      : (er.message || ('HTTP ' + r.status)));
+    e.code = reason || 'youtube_error';
+    throw e;
+  }
+  return j;
+}
+
 // URL や ID から動画の ID を取り出す（watch?v= / youtu.be/ / live/ / shorts/ / ID そのまま）
 function parseVideoId(s) {
   s = String(s || '').trim();
@@ -188,7 +206,78 @@ function outsideSame(oldDesc, newDesc, pair) {
   return o[0] === n[0] && o[1] === n[1];
 }
 
+// 書きこみに使う snippet：読んだものから、書きこめる項目だけを読んだまま写す（概要欄だけ入れかえる）
+function snippetFor(sn, description) {
+  const out = { title: sn.title, categoryId: sn.categoryId, description };
+  if (Array.isArray(sn.tags)) out.tags = sn.tags;
+  if (sn.defaultLanguage) out.defaultLanguage = sn.defaultLanguage;
+  return out;
+}
+const norm = (s) => String(s || '').replace(/\r\n/g, '\n').replace(/\s+$/, '');
+async function readVideo(id) {
+  const j = await yt(OWNER, 'videos?part=snippet,liveStreamingDetails&id=' + encodeURIComponent(id));
+  const v = j.items && j.items[0];
+  if (!v) { const e = new Error('その動画が見つかりません'); e.code = 'not_found'; throw e; }
+  return v;
+}
+
 module.exports = function mountYouTube(app) {
+  // テスト用の動画に書きこむ：見本と同じものを作り、確かめてから書き、もう一度読んで確かめる
+  app.post('/yt/api/write', needAdmin, async (req, res) => {
+    const id = parseVideoId(req.body && req.body.v) || store.get(OWNER).videoId;
+    if (!id) return res.status(400).json({ ok: false, error: '対象の動画が決まっていません' });
+    const sample = !!(req.body && req.body.sample);
+    try {
+      const v = await readVideo(id);
+      const s = store.get(OWNER);
+      if (s.channelId && v.snippet.channelId !== s.channelId) return res.json({ ok: false, error: '接続したチャンネルの動画ではないので、書きこみません' });
+      const sn = v.snippet, desc = sn.description || '';
+      const ytStart = Date.parse((v.liveStreamingDetails || {}).actualStartTime || '') || 0;
+      let marks = chapters.marks, startMs = ytStart || chapters.start;
+      if (sample) { const t0 = startMs || Date.now(); marks = [[300, '1回表'], [900, '1回裏'], [1500, '2回表'], [2100, '2回裏'], [2700, '3回表']].map((x) => ({ at: t0 + x[0] * 1000, label: x[1] })); startMs = t0; }
+      if (!startMs) return res.json({ ok: false, error: '0:00 にする時刻がありません' });
+      const ch = chapterText(marks, startMs);
+      if (!ch.ok) return res.json({ ok: false, error: 'チャプターが3つ以上ないので、まだ書きこみません' });
+      const r = replaceBlock(desc, MARK.chapters, ch.text);
+      if (!r.ok) return res.json({ ok: false, error: r.error });
+      const bytes = Buffer.byteLength(r.next, 'utf8');
+      if (!outsideSame(desc, r.next, MARK.chapters)) return res.json({ ok: false, error: '目印の外が変わってしまうので、書きこみません' });
+      if (bytes > 5000) return res.json({ ok: false, error: '概要欄が長すぎる（' + bytes + ' バイト）ので、書きこみません' });
+      if (/[<>]/.test(r.next)) return res.json({ ok: false, error: '概要欄に ＜＞ が入っているので、書きこみません' });
+      if (norm(r.next) === norm(desc)) return res.json({ ok: true, unchanged: true, chapterText: ch.text });
+      // 書く前の概要欄を控えておく（「書きこむ前に戻す」で使う）
+      const backups = store.mem._backups || {};
+      if (!backups[id]) backups[id] = { description: desc, at: Date.now() }; // いちばん最初の概要欄を残す
+      store.mem._backups = backups; store.save();
+      await ytPut(OWNER, 'videos?part=snippet', { id, snippet: snippetFor(sn, r.next) });
+      // もう一度読んで、ちゃんと入ったか・題名やタグが消えていないかを確かめる
+      const after = (await readVideo(id)).snippet;
+      const checks = {
+        description: norm(after.description) === norm(r.next),
+        outsideSame: outsideSame(desc, after.description || '', MARK.chapters),
+        title: after.title === sn.title,
+        tags: JSON.stringify(after.tags || []) === JSON.stringify(sn.tags || []),
+        category: after.categoryId === sn.categoryId
+      };
+      res.json({ ok: true, chapterText: ch.text, checks, allOk: Object.values(checks).every(Boolean), description: after.description || '' });
+    } catch (e) { fail(res, e); }
+  });
+
+  // 書きこむ前の概要欄に戻す（控えがあるときだけ）
+  app.post('/yt/api/restore', needAdmin, async (req, res) => {
+    const id = parseVideoId(req.body && req.body.v) || store.get(OWNER).videoId;
+    const b = (store.mem._backups || {})[id];
+    if (!id || !b) return res.json({ ok: false, error: 'この動画の、書きこむ前の控えがありません（サーバーを入れかえると控えは消えます）' });
+    try {
+      const v = await readVideo(id);
+      await ytPut(OWNER, 'videos?part=snippet', { id, snippet: snippetFor(v.snippet, b.description) });
+      const after = (await readVideo(id)).snippet;
+      const same = norm(after.description) === norm(b.description);
+      if (same) { delete store.mem._backups[id]; store.save(); }
+      res.json({ ok: true, same, description: after.description || '' });
+    } catch (e) { fail(res, e); }
+  });
+
   // かんたんスコアから、この試合のチャプターが届く（大きさと中身を確かめてから預かる）
   app.post('/yt/api/chapters', (req, res) => {
     const b = req.body || {};

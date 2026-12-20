@@ -129,6 +129,23 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0d1117;border:1px soli
         <pre id="pv-next"></pre>
       </div>
     </section>
+
+    <!-- テスト用の動画に書きこむ -->
+    <section class="card">
+      <h2>テスト用の動画に書きこむ</h2>
+      <div class="warn">いま選んでいる動画の概要欄に、<b>本当に書きこみます</b>。はじめは限定公開のテスト用の動画で試してください。
+        書く前の概要欄は控えておくので、「書きこむ前に戻す」で元に戻せます。</div>
+      <div class="row">
+        <button class="main" id="w-sample">見本のチャプターで書きこむ</button>
+        <button id="w-game">この試合の記録で書きこむ</button>
+        <button class="red" id="w-restore">書きこむ前に戻す</button>
+      </div>
+      <div id="winfo" hidden>
+        <dl id="w-checks"></dl>
+        <div class="note">書きこんだあと、YouTube から読み直した概要欄</div>
+        <pre id="w-desc"></pre>
+      </div>
+    </section>
   </div>
 </main>
 <script>
@@ -253,6 +270,35 @@ function preview(sample){
 }
 g('pv').addEventListener('click', function(){ preview(false); });
 g('pv-sample').addEventListener('click', function(){ preview(true); });
+
+function write(sample){
+  var t = g('st-video').textContent;
+  if(!t || t === 'なし'){ showErr('先に対象の動画を決めてください'); return; }
+  if(!confirm('動画（' + t + '）の概要欄に、チャプターを書きこみます。よろしいですか？')) return;
+  g('winfo').hidden = true;
+  api('POST', '/yt/api/write', {sample:!!sample}).then(function(j){
+    if(!j.ok){ showErr(j.error); return; }
+    showErr('');
+    if(j.unchanged){ g('w-checks').innerHTML = '<dt>結果</dt><dd>すでに同じ内容なので、書きこみませんでした</dd>'; g('w-desc').textContent = ''; g('winfo').hidden = false; return; }
+    var c = j.checks, ok = function(b){ return b ? '<span class="ok">OK</span>' : '<span class="ng">ちがいます</span>'; };
+    g('w-checks').innerHTML = '<dt>結果</dt><dd>' + (j.allOk ? '<span class="ok">書きこみました。ぜんぶ確かめてOKです</span>' : '<span class="ng">書きこみましたが、確かめで合わないところがあります</span>') + '</dd>' +
+      '<dt>チャプター</dt><dd>' + ok(c.description) + '</dd><dt>目印の外</dt><dd>' + ok(c.outsideSame) + '</dd>' +
+      '<dt>題名</dt><dd>' + ok(c.title) + '</dd><dt>タグ</dt><dd>' + ok(c.tags) + '</dd><dt>カテゴリ</dt><dd>' + ok(c.category) + '</dd>';
+    g('w-desc').textContent = j.description;
+    g('winfo').hidden = false;
+  });
+}
+g('w-sample').addEventListener('click', function(){ write(true); });
+g('w-game').addEventListener('click', function(){ write(false); });
+g('w-restore').addEventListener('click', function(){
+  if(!confirm('書きこむ前の概要欄に戻しますか？')) return;
+  api('POST', '/yt/api/restore', {}).then(function(j){
+    if(!j.ok){ showErr(j.error); return; }
+    showErr('');
+    g('w-checks').innerHTML = '<dt>結果</dt><dd>' + (j.same ? '<span class="ok">元の概要欄に戻しました</span>' : '<span class="ng">戻しましたが、元と少しちがいます</span>') + '</dd>';
+    g('w-desc').textContent = j.description; g('winfo').hidden = false;
+  });
+});
 
 if(Q.get('err')){ showErr(Q.get('err')); history.replaceState(null, '', '/yt/'); }
 if(KEY) enter();
